@@ -10,13 +10,14 @@ PA.leitung = (function () {
   // Paket mit allem, was ein Spiel wissen muss. Liest immer den neusten Stand.
   function kontext(ich) {
     const raum = () => PA.app.raum;
+    let daten = {}, start = 0;                    // letzter Stand, falls das Spiel gerade abgebrochen wurde
     const ctx = {
       ich,
       get nr() { return raum().lage.probe ? raum().lage.probeNr : (L.runde(raum()) || {}).nr; },
       get teams() { return L.aktiveTeams(raum()); },
-      get start() { return raum().lage.start; },
-      get daten() { return raum().lage.daten || {}; },
-      get vergangen() { return PA.jetzt() - raum().lage.start; },
+      get start() { return (start = raum().lage.start || start); },
+      get daten() { return (daten = raum().lage.daten || daten); },
+      get vergangen() { return PA.jetzt() - ctx.start; },
       mitglieder: t => L.team(raum(), t),
       spieler: () => L.spieler(raum()).filter(s => s.team != null),
       live: id => L.live(raum(), id),

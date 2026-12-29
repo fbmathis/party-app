@@ -61,7 +61,7 @@
   const labZiel = (ctx, t) => ort(ctx, t) === lab(ctx, t).nach ? ctx.live(haupt(ctx, t)).zeit : null;
 
   PA.spiele.labyrinth = {
-    name: 'Blindes Labyrinth', einer: true,
+    name: 'Blindes Labyrinth', einer: true, bilder: 2,
     rolle: { frage: 'Wer steuert blind?', haupt: 'Du steuerst blind', andere: 'Du siehst das Labyrinth' },
     regel: 'Eine Person hat nur die Pfeile und sieht kein Labyrinth. Die andere sieht alles und sagt den Weg an. Wer in eine Wand läuft, muss kurz warten. Nicht aufs andere Handy schauen!',
     vorbereiten(ctx) {
@@ -136,7 +136,7 @@
   const striche = (ctx, t) => Object.values(((ctx.live(haupt(ctx, t)) || {}).s || {})['w' + wortNr(ctx, t)] || {}).filter(Boolean);
 
   PA.spiele.blitzmaler = {
-    name: 'Blitzmaler', einer: true,
+    name: 'Blitzmaler', einer: true, bilder: 2,
     rolle: { frage: 'Wer zeichnet?', haupt: 'Du zeichnest', andere: 'Du rätst' },
     regel: `Eine Person zeichnet mit dem Finger, ohne Buchstaben und ohne zu reden. Die andere sieht die Zeichnung live und wählt aus vier Begriffen den richtigen. Falsch geraten kostet 2 Sekunden. Wer in ${PA.BLITZMALER_ZEIT} Sekunden am meisten schafft, gewinnt.`,
     vorbereiten: () => ({ woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 4) })) }),
@@ -232,7 +232,7 @@
   // ==================== Vier Hände, ein Stift ====================
   // Die Person mit der Hauptaufgabe steuert links/rechts, ihr Handy entscheidet auch, ob der
   // Rand berührt wurde. r zählt die Berührungen: So merkt das andere Handy, dass es zurückgeht.
-  const N = 240, HALTE = 8, STIFT = 1.8, VH_ZEIT = 90, EINFRIEREN = 700;
+  const N = 240, STIFT = 1.8, VH_ZEIT = 90, EINFRIEREN = 700;
   const linien = {};
   // Glatte Kurve durch die Stützpunkte, als N gleichmässig verteilte Punkte
   function linie(punkte) {
@@ -254,14 +254,14 @@
     }
     return (linien[k] = Z);
   }
-  const halt = c => Math.round(c / HALTE * (N - 1));                 // Punkt, zu dem es zurückgeht
   const vStand = (ctx, t) => (ctx.live(haupt(ctx, t)) || {}).i || 0;
+  const vBeste = (ctx, t) => (ctx.live(haupt(ctx, t)) || {}).m || vStand(ctx, t);   // so weit kam das Team im besten Versuch
   const vZiel = (ctx, t) => { const l = ctx.live(haupt(ctx, t)); return l && l.fertig ? l.zeit : null; };
 
   PA.spiele.vierhaende = {
     name: 'Vier Hände, ein Stift', einer: true, linie,
     rolle: { frage: 'Wer steuert links und rechts?', haupt: 'Du steuerst links und rechts', andere: 'Du steuerst hoch und runter' },
-    regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel. Berührt ihr den Rand, geht es zurück zum letzten Punkt.',
+    regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
     vorbereiten() {
       const j = v => Math.round(v + PA.zufall(-5, 5)), spiegel = Math.random() < 0.5;
       const p = [[12, 116], [45, j(115)], [78, j(112)], [89, 97], [70, j(83)], [38, j(83)], [12, 74], [12, 60], [36, j(49)], [68, j(51)], [89, 42], [88, 26], [62, j(16)], [34, j(17)], [12, 14]];
@@ -274,15 +274,15 @@
       const limite = PA.zeitlimite(VH_ZEIT, () => ctx.start + VH_ZEIT * 1000), alle = PA.standbalken(ctx, t, x => vStand(ctx, x), N - 1);
       const text = h('p.spieltext'), bild = h('div.vh-bild');
       const f = PA.TEAMS[t].farbe, d = 'M' + Z.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L'), [zx, zy] = Z[N - 1];
-      bild.innerHTML = `<svg viewBox="-1 -1 102 132" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="${breite}" stroke-linecap="round" stroke-linejoin="round"/><g>${Array.from({ length: HALTE - 1 }, (_, i) => { const p = Z[halt(i + 1)]; return `<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="#C9CCE3"/>`; }).join('')}</g><path d="M${zx - 5} ${zy - 5}h5v5h-5zM${zx} ${zy}h5v5h-5z" fill="#1B1F4B"/><rect x="${zx - 5}" y="${zy - 5}" width="10" height="10" fill="none" stroke="#1B1F4B" stroke-width="1"/><circle class="stift" r="3.6" fill="${f}" stroke="#1B1F4B" stroke-width="1.6"/></svg>`;
-      const svg = bild.firstChild, stift = svg.querySelector('.stift'), punkte = [...svg.querySelectorAll('g circle')];
+      bild.innerHTML = `<svg viewBox="-1 -1 102 132" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="${breite}" stroke-linecap="round" stroke-linejoin="round"/><path d="M${zx - 5} ${zy - 5}h5v5h-5zM${zx} ${zy}h5v5h-5z" fill="#1B1F4B"/><rect x="${zx - 5}" y="${zy - 5}" width="10" height="10" fill="none" stroke="#1B1F4B" stroke-width="1"/><circle class="stift" r="3.6" fill="${f}" stroke="#1B1F4B" stroke-width="1.6"/></svg>`;
+      const svg = bild.firstChild, stift = svg.querySelector('.stift');
       const griff = h('div.vh-griff', { stil: { background: f } }, beide ? 'Hier schieben' : istA ? '← schieben →' : istB ? '↑ schieben ↓' : 'Du schaust zu');
       const flaeche = h('div.brettspiel.vh', null, limite.el, alle.el, text, bild, griff);
       el.append(flaeche);
 
       const a0 = ctx.live(A) || {}, b0 = ctx.live(B) || {};
-      let r = a0.r || 0, c = a0.c || 0, i = a0.i || 0, fertig = !!a0.fertig;
-      let x = a0.x ?? Z[halt(c)][0], y = (b0.r === r ? b0.y : null) ?? a0.y ?? Z[halt(c)][1], px = x, py = y;
+      let r = a0.r || 0, i = a0.i || 0, m = a0.m || 0, fertig = !!a0.fertig;
+      let x = a0.x ?? Z[0][0], y = (b0.r === r ? b0.y : null) ?? a0.y ?? Z[0][1], px = x, py = y;
       let frei = 0, finger = null, gesendet = '', rahmen;
       const rund = v => Math.round(v * 10) / 10;
 
@@ -299,13 +299,13 @@
       flaeche.addEventListener('pointerup', los); flaeche.addEventListener('pointercancel', los);
 
       function senden(sofort) {
-        const w = istA ? { x: rund(x), ...(beide ? { y: rund(y) } : {}), i, c, r } : { y: rund(y), r }, k = JSON.stringify(w);
+        const w = istA ? { x: rund(x), ...(beide ? { y: rund(y) } : {}), i, m, r } : { y: rund(y), r }, k = JSON.stringify(w);
         if (k === gesendet && !sofort) return;
         gesendet = k; ctx.sende({ ...w, zeit: jetzt(), ...(fertig ? { fertig: true } : {}) });
       }
       const takt = (istA || istB) && setInterval(() => { if (!fertig) senden(); }, 80);
       function zurueck() {
-        [x, y] = Z[halt(c)]; px = x; py = y; i = halt(c); frei = performance.now() + EINFRIEREN;
+        [x, y] = Z[0]; px = x; py = y; i = 0; frei = performance.now() + EINFRIEREN;
         if (navigator.vibrate) navigator.vibrate(80);
       }
       // Fährt vom letzten zum neuen Ort und prüft unterwegs den Rand. Gesucht wird nur in der
@@ -319,21 +319,21 @@
           if (beste > erlaubt) { r++; zurueck(); senden(true); return; }
           i = wo;
         }
-        px = x; py = y; c = Math.max(c, Math.floor(i / (N - 1) * HALTE + 1e-6));
-        if (i >= N - 4) { fertig = true; i = N - 1; senden(true); }
+        px = x; py = y; m = Math.max(m, i);
+        if (i >= N - 4) { fertig = true; i = m = N - 1; senden(true); }
       }
       (function zeichne() {
         rahmen = requestAnimationFrame(zeichne);
         if (istA) {
-          if (!beide && !fertig) { const b = ctx.live(B), ziel = b && (b.r || 0) === r && b.y != null ? b.y : Z[halt(c)][1]; y += (ziel - y) * 0.4; }
+          if (!beide && !fertig) { const b = ctx.live(B), ziel = b && (b.r || 0) === r && b.y != null ? b.y : Z[0][1]; y += (ziel - y) * 0.4; }
           if (!fertig && performance.now() >= frei && ctx.vergangen >= 0) pruefen();
         } else {
           const a = ctx.live(A);
           if (a) {
-            if ((a.r || 0) !== r) { r = a.r; c = a.c; zurueck(); if (istB) senden(true); }
+            if ((a.r || 0) !== r) { r = a.r; zurueck(); if (istB) senden(true); }
             else if (performance.now() >= frei) x += (a.x - x) * 0.4;
             if (!istB) { const b = ctx.live(B); if (b && b.r === r) y += (b.y - y) * 0.4; }
-            c = a.c; i = a.i; fertig = !!a.fertig;
+            i = a.i; fertig = !!a.fertig;
           }
         }
         stift.setAttribute('cx', x); stift.setAttribute('cy', y);
@@ -341,8 +341,7 @@
       function neu() {
         const z = vZiel(ctx, t), kalt = performance.now() < frei;
         alle.zeige(); flaeche.classList.toggle('eingefroren', kalt && !z);
-        punkte.forEach((p, k) => p.setAttribute('fill', k < c ? f : '#C9CCE3'));
-        text.textContent = z ? 'Im Ziel nach ' + PA.sekunden(z - ctx.start) : kalt ? 'Rand berührt!' : beide ? 'Du steuerst beides' : istA ? 'Du steuerst links und rechts' : istB ? 'Du steuerst hoch und runter' : 'Hilf mit Zurufen!';
+        text.textContent = z ? 'Im Ziel nach ' + PA.sekunden(z - ctx.start) : kalt ? 'Rand berührt, zurück an den Start!' : beide ? 'Du steuerst beides' : istA ? 'Du steuerst links und rechts' : istB ? 'Du steuerst hoch und runter' : 'Hilf mit Zurufen!';
       }
       neu();
       const uhr = setInterval(neu, 100);
@@ -350,7 +349,7 @@
     },
     dauer: () => VH_ZEIT * 1000,
     fertig: ctx => PA.leitung.rennenVorbei(ctx, vZiel),
-    auswerten: ctx => PA.leitung.rennwertung(ctx, vZiel, vStand, s => Math.round(s / (N - 1) * 100) + ' % der Strecke'),
+    auswerten: ctx => PA.leitung.rennwertung(ctx, vZiel, vBeste, s => Math.round(s / (N - 1) * 100) + ' % der Strecke'),
     testspieler(ctx, s) {
       const l = ctx.live(s.id) || { i: 0, zeit: ctx.start };
       if (haupt(ctx, s.team) !== s.id || l.fertig || jetzt() - l.zeit < PA.zufall(500, 1700)) return;

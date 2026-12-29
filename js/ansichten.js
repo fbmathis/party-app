@@ -49,6 +49,7 @@ PA.ansichten = (function () {
   // ---------- Warteraum ----------
   function lobby(R) {
     const ich = PA.app.ich(), leite = R.leitung === ich.id;
+    bilderLaden();
     const alle = L.spieler(R), ohne = alle.filter(s => s.team == null);
     const chip = s => {
       const el = h('span.chip' + (s.id === ich.id ? '.ich' : '') + (s.online ? '' : '.weg') + (leite ? '.ziehbar' : ''), null, s.name,
@@ -136,7 +137,7 @@ PA.ansichten = (function () {
         p('Spielen alle für sich, zählt der Durchschnitt von euch beiden. Sind zwei Teams gleich gut, teilen sie sich die Punkte ihrer Ränge, aufgerundet.')),
       abschnitt('Trinken', p('Das letzte Team jeder Runde nimmt einen Schluck oder macht eine Aufgabe, die die anderen bestimmen. Alkohol ist nie Pflicht.')),
       abschnitt('Für die Spielleitung', p('Dein Handy führt durch den Abend. Ziehe im Warteraum die Namen in die Teams oder lose sie aus. Im Menü kannst du eine Runde überspringen oder das Spiel abbrechen. Fällt dein Handy aus, übernimmt automatisch ein anderes.')),
-      abschnitt('Alle Spiele', Object.values(PA.spiele).map(s => h('details', null, h('summary', null, s.name), p(s.regel)))),
+      abschnitt('Alle Spiele', Object.entries(PA.spiele).map(([id, s]) => h('details', null, h('summary', null, s.name), h('div.regelblock', null, vorschau(id), p(s.regel))))),
       h('div.dialogfuss', null, zu()));
     document.body.append(dlg); dlg.showModal(); dlg.scrollTop = 0;
   }
@@ -164,11 +165,24 @@ PA.ansichten = (function () {
   }
 
   // ---------- Vor der Runde ----------
+  // Bilder aus den Spielen, als kleine Vorschau. Antippen macht sie gross.
+  const bildpfade = id => { const n = PA.spiele[id].bilder || 1; return Array.from({ length: n }, (_, i) => `bilder/${id}${n > 1 ? '-' + (i + 1) : ''}.webp?v=${PA.version}`); };
+  function vorschau(id) {
+    const bilder = () => bildpfade(id).map(p => h('img', { src: p, alt: 'So sieht ' + PA.spiele[id].name + ' aus', width: 390, height: 585, loading: 'lazy' }));
+    return h('button.vorschau', { type: 'button', 'aria-label': 'Bild vergrössern', onclick: () => {
+      const dlg = h('dialog.grossbild', { onclose: () => dlg.remove(), onclick: () => dlg.close() }, bilder());
+      document.body.append(dlg); dlg.showModal();
+    } }, bilder());
+  }
+  // Schon im Warteraum laden, damit die Bilder später sofort da sind
+  let geladen = false;
+  function bilderLaden() { if (!geladen) { geladen = true; Object.keys(PA.spiele).flatMap(bildpfade).forEach(p => { new Image().src = p; }); } }
+
   function intro(R) {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], runde = R.lage.runde, bereit = L.bereit(R, ich.id), warten = PA.leitung.wartenAuf(R);
     const wahl = spiel.einer && ich.team != null ? L.wahl(R, ich.team) : null, waehlen = spiel.einer && ich.team != null && L.team(R, ich.team).length > 1;
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
-      h('div.mitte', null, rundeText(R), h('h1', null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('p.regel', null, spiel.regel)),
+      h('div.mitte', null, rundeText(R), h('h1' + (Math.max(...spiel.name.split(' ').map(w => w.length)) > 14 ? '.lang' : ''), null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('div.regelblock', null, vorschau(L.runde(R).spiel), h('p.regel', null, spiel.regel))),
       h('div.fuss', null,
         waehlen && h('div.vertreter', null, h('p', null, spiel.rolle ? spiel.rolle.frage : 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
           h('button.knopf.leise', { type: 'button', 'aria-pressed': String(wahl === s.id), onclick: () => PA.leitung.setze('wahl/' + ich.team, { runde, id: s.id }) }, s.name)))),

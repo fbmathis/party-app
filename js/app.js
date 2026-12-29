@@ -133,13 +133,14 @@ PA.app = (function () {
   function zeigeNeu(k, bauen, erzwingen) {
     if (k === schluessel && !erzwingen) return;
     // Solange ein Finger auf dem Bildschirm ist, nicht umbauen, sonst geht der Tipp verloren
-    if (!erzwingen && (app.zieht || performance.now() - gedrueckt < 1000)) return;
+    if (!erzwingen && (app.zieht || performance.now() - gedrueckt < 1000)) { nachholen = true; return; }
+    nachholen = false;
     const gleich = schluessel && k.slice(0, 5) === schluessel.slice(0, 5), y = scrollY;
     aufraeumen(); schluessel = k;
     wurzel.replaceChildren(bauen());
     scrollTo(0, gleich ? y : 0);
   }
-  let gedrueckt = -Infinity;
+  let gedrueckt = -Infinity, nachholen = false;
   document.addEventListener('pointerdown', () => { gedrueckt = performance.now(); }, true);
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () =>
     setTimeout(() => { gedrueckt = -Infinity; if (app.raum) zeichnen(); }, 30), true));
@@ -171,6 +172,7 @@ PA.app = (function () {
     if (!R || !R.lage) return;
     if (R.lage.phase === 'spiel') { if (schluessel && schluessel.endsWith('countdown') && PA.jetzt() >= R.lage.start) zeichnen(); }
     if (R.lage.phase === 'resultat' && schluessel && schluessel.startsWith('namen') && !namenliste(R)) zeichnen();
+    if (nachholen) zeichnen();                    // falls das Loslassen des Fingers verloren ging
     PA.leitung.takt();
   }, 50);
   setInterval(() => {

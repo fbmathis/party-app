@@ -21,7 +21,7 @@
     spielen(el, ctx) {
       const wir = ctx.ich.team, teams = ctx.teams, partner = () => ctx.mitglieder(wir).filter(s => s.id !== ctx.ich.id);
       const bild = h('div.strecke');
-      bild.innerHTML = `<svg viewBox="0 0 300 420" aria-hidden="true"><path class="rand" d="${STRECKE}"/><path class="belag" d="${STRECKE}"/><path class="mitte-linie" d="${STRECKE}"/><g class="start"></g><g class="autos"></g></svg>`;
+      bild.innerHTML = `<svg viewBox="-2 -12 304 444" aria-hidden="true"><path class="rand" d="${STRECKE}"/><path class="belag" d="${STRECKE}"/><path class="mitte-linie" d="${STRECKE}"/><g class="start"></g><g class="autos"></g></svg>`;
       const svg = bild.firstChild, pfad = svg.querySelector('.belag');
       const runde = h('p.renn-runde'), rang = h('p.renn-rang'), limite = PA.zeitlimite(LIMITE, () => ende(ctx));
       const flaeche = h('div.rennen', null, limite.el, bild, h('div.renn-fuss', { stil: { background: PA.TEAMS[wir].farbe } }, runde, rang));
