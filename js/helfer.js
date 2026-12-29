@@ -1,0 +1,59 @@
+// Kleine Werkzeuge, die überall gebraucht werden.
+
+PA.spiele = {};                                   // hier melden sich die Spiele an
+
+// Baut ein HTML-Element. Texte werden immer als reiner Text eingesetzt.
+PA.h = function (tag, attr, ...kinder) {
+  const [name, ...klassen] = tag.split('.');
+  const el = document.createElement(name || 'div');
+  if (klassen.length) el.className = klassen.join(' ');
+  for (const [k, v] of Object.entries(attr || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'stil') for (const [s, w] of Object.entries(v)) el.style.setProperty(s, w);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kinder.flat(3).filter(x => x != null && x !== false));
+  return el;
+};
+
+PA.zufall = (min, max) => min + Math.random() * (max - min);
+PA.mischen = function (liste) {
+  const l = [...liste];
+  for (let i = l.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [l[i], l[j]] = [l[j], l[i]];
+  }
+  return l;
+};
+PA.schnitt = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
+PA.sekunden = ms => (ms / 1000).toFixed(2).replace('.', ',') + ' s';
+PA.punkteText = n => n === 1 ? '1 Punkt' : n + ' Punkte';
+PA.aufzaehlen = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
+
+// Zeitpunkt eines Tippens, so genau wie das Handy ihn kennt
+PA.tippzeit = function (e) {
+  const jetzt = performance.now();
+  return Math.abs(jetzt - e.timeStamp) < 500 ? e.timeStamp : jetzt;
+};
+
+// Alles, was sich aus den Raumdaten ablesen lässt
+PA.lies = {
+  spieler: R => Object.entries(R.spieler || {}).map(([id, s]) => ({ id, ...s }))
+    .sort((a, b) => (a.seit - b.seit) || (a.id < b.id ? -1 : 1)),
+  team: (R, t) => PA.lies.spieler(R).filter(s => s.team === t),
+  aktiveTeams: R => PA.TEAMS.map((_, i) => i).filter(t => PA.lies.team(R, t).length),
+  punkte: (R, t) => (R.punkte || {})[t] || 0,
+  runde: R => (R.plan || [])[R.lage.runde],
+  duell: R => { const p = PA.lies.runde(R); return p && p.teams ? p.teams : null; },
+  // Was ein Spieler in dieser Runde bisher geschickt hat
+  live: (R, id) => { const l = (R.live || {})[id]; return l && l.runde === R.lage.runde ? l : null; },
+  wette: (R, t) => { const w = (R.wetten || {})[t]; return w && w.runde === R.lage.runde ? w : null; },
+  bereit: (R, id) => (R.bereit || {})[id] === R.lage.runde,
+  // Wer spielt in dieser Runde aktiv mit?
+  mitspieler: R => {
+    const d = PA.lies.duell(R);
+    return PA.lies.spieler(R).filter(s => s.team != null && (!d || d.includes(s.team)));
+  },
+  rangliste: R => PA.lies.aktiveTeams(R).map(t => ({ t, p: PA.lies.punkte(R, t) })).sort((a, b) => b.p - a.p),
+};

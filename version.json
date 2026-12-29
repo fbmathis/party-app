@@ -1,0 +1,18 @@
+{
+  "version": "1",
+  "stil": ["css/stil.css"],
+  "skripte": [
+    "lib/firebase-app-compat.js",
+    "lib/firebase-database-compat.js",
+    "lib/qrcode.js",
+    "js/einstellungen.js",
+    "js/helfer.js",
+    "js/datenbank.js",
+    "js/spiele/ampel.js",
+    "js/spiele/seilziehen.js",
+    "js/spiele/tilejagd.js",
+    "js/leitung.js",
+    "js/ansichten.js",
+    "js/app.js"
+  ]
+}
