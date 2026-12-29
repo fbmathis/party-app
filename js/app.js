@@ -11,7 +11,7 @@ PA.app = (function () {
   const neueId = () => Math.random().toString(36).slice(2, 10);
 
   const app = {
-    raum: null, code: null, id: gemerkt('pa-id') || neueId(),
+    raum: null, code: null, zieht: false, id: gemerkt('pa-id') || neueId(),
     neueId,
     pfad: p => 'raeume/' + app.code + (p ? '/' + p : ''),
     ich: () => ({ id: app.id, ...((app.raum && app.raum.spieler || {})[app.id]) }),
@@ -105,6 +105,7 @@ PA.app = (function () {
       const k = [phase, runde, start, teil].join('|');
       if (k === schluessel) { if (laufend && laufend.neu) laufend.neu(); return; }
       aufraeumen(); schluessel = k;
+      document.querySelectorAll('dialog[open]').forEach(d => d.close());   // niemand soll den Start verpassen
       if (teil === 'countdown') {
         laufend = PA.ansichten.countdown(R, () => start - PA.jetzt());
         wurzel.replaceChildren(laufend.el);
@@ -130,7 +131,7 @@ PA.app = (function () {
   function zeigeNeu(k, bauen, erzwingen) {
     if (k === schluessel && !erzwingen) return;
     // Solange ein Finger auf dem Bildschirm ist, nicht umbauen, sonst geht der Tipp verloren
-    if (!erzwingen && performance.now() - gedrueckt < 1000) return;
+    if (!erzwingen && (app.zieht || performance.now() - gedrueckt < 1000)) return;
     const gleich = schluessel && k.slice(0, 5) === schluessel.slice(0, 5), y = scrollY;
     aufraeumen(); schluessel = k;
     wurzel.replaceChildren(bauen());

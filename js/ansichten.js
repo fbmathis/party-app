@@ -28,7 +28,7 @@ PA.ansichten = (function () {
         h('label', { for: 'raum' }, 'Raum-Code'), raum,
         h('button.knopf', { type: 'submit' }, 'Beitreten'),
         fehler),
-      h('div.oder', null, h('p', null, 'Noch kein Raum offen?'), knopf('Neuen Raum eröffnen', versuch(n => PA.app.eroeffnen(n)), 'leise')),
+      h('div.oder', null, h('p', null, 'Noch kein Raum offen?'), knopf('Neuen Raum eröffnen', versuch(n => PA.app.eroeffnen(n)), 'leise'), knopf('So funktioniert es', anleitung, 'leise')),
       PA.datenbank.art === 'test' && h('p.testhinweis', null, 'Testmodus: Die Handys sind noch nicht verbunden. Du kannst aber alleine mit Testspielern ausprobieren.'));
   }
 
@@ -51,23 +51,102 @@ PA.ansichten = (function () {
   function lobby(R) {
     const ich = PA.app.ich(), leite = R.leitung === ich.id;
     const alle = L.spieler(R), ohne = alle.filter(s => s.team == null);
-    const chip = s => h('span.chip' + (s.id === ich.id ? '.ich' : '') + (s.online ? '' : '.weg'), null, s.name,
-      leite && s.id !== ich.id && h('button.x', { type: 'button', 'aria-label': s.name + ' entfernen',
-        onclick: e => { e.stopPropagation(); PA.leitung.setze('spieler/' + s.id, null); } }, '×'));
+    const chip = s => {
+      const el = h('span.chip' + (s.id === ich.id ? '.ich' : '') + (s.online ? '' : '.weg') + (leite ? '.ziehbar' : ''), null, s.name,
+        leite && s.id !== ich.id && h('button.x', { type: 'button', 'aria-label': s.name + ' entfernen',
+          onpointerdown: e => e.stopPropagation(), onclick: () => PA.leitung.setze('spieler/' + s.id, null) }, '×'));
+      if (leite) ziehbar(el, s);
+      return el;
+    };
     return h('main.lobby', null,
       h('div.raumkopf', null,
         h('div', null, h('p', null, 'Raum'), h('p.code', null, PA.app.code), h('button.knopf.klein', { type: 'button', onclick: teilen }, 'Link teilen')),
         qr(PA.app.link())),
-      h('div.teams', null, PA.TEAMS.map((t, i) => h('div.teamzeile' + (ich.team === i ? '.meins' : ''), { stil: farbe(i) },
+      (ohne.length > 0 || leite) && h('div.ohne', { 'data-team': 'ohne' }, h('p', null, leite ? 'Ziehe die Namen in die Teams' : 'Noch ohne Team'), h('div.chips', null, ohne.map(chip))),
+      h('div.teams', null, PA.TEAMS.map((t, i) => h('div.teamzeile' + (ich.team === i ? '.meins' : ''), { stil: farbe(i), 'data-team': i },
         h('button.wahl', { type: 'button', 'aria-pressed': String(ich.team === i), onclick: () => PA.leitung.setze('spieler/' + ich.id + '/team', i) },
           h('b', null, t.name), h('small', null, ich.team === i ? 'dein Team' : 'beitreten')),
         h('div.chips', null, L.team(R, i).map(chip))))),
-      ohne.length > 0 && h('div.ohne', null, h('p', null, 'Noch ohne Team'), h('div.chips', null, ohne.map(chip))),
       leite ? h('div.fuss', null,
           h('div.reihe', null, knopf('Teams auslosen', PA.leitung.teamsAuslosen, 'leise'), alle.length < 10 && knopf('+ Testspieler', PA.leitung.testspieler, 'leise')),
           h('div.reihe', null, knopf('Spiel testen', spielWaehlen, 'leise'), knopf('Ganzen Abend starten', () => starten())))
-        : h('p.warten', null, 'Wähle dein Team. ' + leitungName(R) + ' startet das Spiel.'));
+        : h('p.warten', null, 'Wähle dein Team. ' + leitungName(R) + ' startet das Spiel.'),
+      knopf('So funktioniert es', anleitung, 'leise'));
   }
+
+  // Namen mit dem Finger oder der Maus in ein Team ziehen (nur die Leitung)
+  function ziehbar(el, s) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      PA.app.zieht = true;                        // Bildschirm währenddessen nicht neu aufbauen
+      const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      const geist = h('span.chip.geist', { stil: { width: r.width + 'px' } }, s.name);
+      let x = e.clientX, y = e.clientY, ziel = null, rahmen;
+      document.body.append(geist); el.classList.add('gezogen');
+      (function bild() {
+        rahmen = requestAnimationFrame(bild);
+        geist.style.transform = `translate(${x - dx}px, ${y - dy}px)`;
+        if (y < 36) scrollBy(0, -5); else if (y > innerHeight - 36) scrollBy(0, 5);
+        const unter = document.elementFromPoint(x, y), neu = unter && unter.closest('[data-team]');
+        if (neu !== ziel) { if (ziel) ziel.classList.remove('ziel'); if (neu) neu.classList.add('ziel'); ziel = neu; }
+      })();
+      const bewegt = e => { x = e.clientX; y = e.clientY; };
+      const fertig = e => {
+        cancelAnimationFrame(rahmen); geist.remove(); el.classList.remove('gezogen');
+        ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => el.removeEventListener(n, i ? fertig : bewegt));
+        PA.app.zieht = false;
+        if (ziel) ziel.classList.remove('ziel');
+        if (ziel && e.type === 'pointerup') {
+          const t = ziel.dataset.team === 'ohne' ? null : Number(ziel.dataset.team);
+          if (t !== (s.team ?? null)) PA.leitung.setze('spieler/' + s.id + '/team', t);
+        }
+        PA.app.zeichnen();
+      };
+      el.addEventListener('pointermove', bewegt);
+      el.addEventListener('pointerup', fertig);
+      el.addEventListener('pointercancel', fertig);
+    });
+  }
+
+  // ---------- Anleitung ----------
+  function anleitung() {
+    const dlg = h('dialog.anleitung', { onclose: () => dlg.remove(), 'aria-label': 'So funktioniert es' });
+    const zu = () => h('button.knopf', { type: 'button', onclick: () => dlg.close() }, 'Schliessen');
+    const abschnitt = (titel, ...inhalt) => h('section', null, h('h2', null, titel), inhalt);
+    const p = text => h('p', null, text);
+    const spiele = art => Object.values(PA.spiele).filter(s => s.art === art).map(s => h('details', null, h('summary', null, s.name), p(s.regel)));
+    const G = PA.GRUPPEN_PUNKTE[5], max = Math.max(...PA.EINSAETZE);
+    const zeile = (a, b) => h('li', null, h('span', null, a), h('b', null, b));
+    dlg.append(
+      h('h1', null, 'So funktioniert es'),
+      abschnitt('Worum es geht', p('Ihr spielt in Zweierteams gegeneinander, jeder auf dem eigenen Handy. Wer am Schluss am meisten Punkte hat, gewinnt die Olympiade.')),
+      abschnitt('Der Ablauf', h('ol.schritte', null,
+        h('li', null, 'Eine Person eröffnet einen Raum und ist die Spielleitung. Alle anderen scannen den QR-Code oder geben den Raum-Code ein.'),
+        h('li', null, 'Die Teams werden ausgelost, von der Spielleitung eingeteilt oder selbst gewählt.'),
+        h('li', null, 'Es wechseln sich Spiele für alle und Duelle ab. Bei 5 Teams sind es 20 Runden, und jedes Team tritt einmal gegen jedes andere an.'),
+        h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
+        h('li', null, 'Nach jeder Runde seht ihr das Resultat und die Rangliste. Die Spielleitung tippt auf «Weiter».'))),
+      abschnitt('Spiele für alle', p('Alle Teams spielen gleichzeitig. Bei 5 Teams gibt es Punkte nach Rang:'),
+        h('ul.punkteliste', null, G.map((n, i) => zeile(`${i + 1}. Rang`, PA.punkteText(n)))),
+        p(`Ausnahme «Schätzen und Wetten»: ${PA.punkteText(PA.SCHAETZ_PUNKTE)} für die beste Schätzung, dazu kommt der Gewinn oder Verlust aus eurer Wette.`)),
+      abschnitt('Duelle', p(`Zwei Teams treten gegeneinander an. Der Sieger bekommt ${PA.punkteText(PA.DUELL_PUNKTE)}, der Verlierer nichts.`),
+        p(`Die anderen Teams wetten vorher, wer gewinnt. Ihr setzt bis zu ${PA.punkteText(max)}. Liegt ihr richtig, gewinnt ihr euren Einsatz dazu, liegt ihr falsch, verliert ihr ihn. Ihr dürft auch nichts setzen.`),
+        p('Bei Duellen in echt stimmen die zuschauenden Teams am Handy ab, wer gewonnen hat. Jedes Team hat eine Stimme.')),
+      abschnitt('Gut zu wissen', h('ul.punkteliste', null,
+        zeile('Jedes Team startet mit', PA.punkteText(PA.STARTPUNKTE)),
+        zeile(`Die letzten ${PA.DOPPELTE_RUNDEN} Runden`, 'zählen doppelt'),
+        zeile('Tiefster Stand', '0 Punkte')),
+        p('Die doppelte Wertung gilt für die Spielpunkte, bei Duellen nicht für die Wetten.'),
+        p('Wer eine Runde verliert, nimmt einen Schluck oder macht eine Aufgabe, die die anderen bestimmen. Alkohol ist nie Pflicht.')),
+      abschnitt('Für die Spielleitung', p('Dein Handy führt durch den Abend. Ziehe im Warteraum die Namen in die Teams oder lose sie aus. Im Menü kannst du eine Runde überspringen oder das Spiel abbrechen. Fällt dein Handy aus, übernimmt automatisch ein anderes.'),
+        p('Bereitlegen: 4 Flaschendeckel, 2 PET-Flaschen und 4 Becher.')),
+      abschnitt('Alle Spiele', h('h3', null, 'Für alle Teams'), spiele('gruppe'), h('h3', null, 'Duelle'), spiele('duell')),
+      h('div.dialogfuss', null, zu()));
+    document.body.append(dlg); dlg.showModal(); dlg.scrollTop = 0;
+  }
+
   function starten(nurSpiel) {
     if (!PA.leitung.abendStarten(nurSpiel)) PA.app.melden('Es braucht mindestens zwei Teams.');
   }
@@ -189,6 +268,7 @@ PA.ansichten = (function () {
       !leite ? knopf('Leitung übernehmen', tun(() => PA.leitung.setze('leitung', PA.app.id)), 'leise') : '',
       leite && R.lage.phase !== 'ende' ? sicher('Runde überspringen', PA.leitung.weiter) : '',
       leite ? sicher('Spiel abbrechen', () => PA.leitung.setze('lage', { phase: 'lobby', runde: -1 })) : '',
+      knopf('So funktioniert es', tun(anleitung), 'leise'),
       sicher('Raum verlassen', PA.app.verlassen),
       knopf('Schliessen', () => dlg.close()));
     document.body.append(dlg);

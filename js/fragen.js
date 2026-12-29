@@ -3,6 +3,11 @@
 //  Der Ordner ist öffentlich, schreib also nichts Privates hinein.
 // ============================================================
 
+// SCHALTER: Solange hier false steht, kommen nur die ersten 3 Schätzfragen und
+// die ersten 3 Wörter vor. Für die Party auf true stellen: Dann kommen alle
+// anderen dran, und die 3 vom Testen (die ihr schon kennt) fallen weg.
+PA.PARTY_BEREIT = false;
+
 // Schätzfragen: frage, antwort (ganze Zahl), einheit (darf leer sein: '')
 PA.SCHAETZFRAGEN = [
   { frage: 'Wie viele Knochen hat ein erwachsener Mensch?', antwort: 206, einheit: 'Knochen' },
@@ -47,3 +52,7 @@ PA.ANAGRAMME = [
   'WECKER', 'KALENDER', 'MITTWOCH', 'FEBRUAR', 'SEPTEMBER', 'GITARRE', 'TROMPETE', 'KARAOKE', 'DISCO', 'COCKTAIL',
   'ZITRONE', 'KORKEN', 'HANGOVER', 'FEIERTAG', 'HANDSCHUH', 'PULLOVER', 'UNTERHOSE', 'SCHNEEBAR', 'GEWITTER', 'VULKAN',
 ];
+
+// Wendet den Schalter von oben an
+PA.SCHAETZFRAGEN = PA.PARTY_BEREIT ? PA.SCHAETZFRAGEN.slice(3) : PA.SCHAETZFRAGEN.slice(0, 3);
+PA.ANAGRAMME = PA.PARTY_BEREIT ? PA.ANAGRAMME.slice(3) : PA.ANAGRAMME.slice(0, 3);
