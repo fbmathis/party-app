@@ -127,7 +127,7 @@ PA.ansichten = (function () {
         h('li', null, 'Die Teams werden ausgelost, von der Spielleitung eingeteilt oder selbst gewählt.'),
         h('li', null, `«Kurz» spielt jedes der ${anzahl} Spiele einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
-        h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team. Ihr bestimmt vorher, wer. Die andere sieht eine Kopie des Bildschirms und darf helfen.'),
+        h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Ihr bestimmt vorher, wer was macht.'),
         h('li', null, 'Nach dem Spiel seht ihr zuerst euer eigenes Resultat, dann die Rangliste. Die Spielleitung tippt auf «Weiter».'))),
       abschnitt('Punkte', p('In jedem Spiel gibt es gleich viele Punkte. Bei 5 Teams:'),
         h('ul.punkteliste', null, PA.PUNKTE[5].map((n, i) => zeile(`${i + 1}. Rang`, PA.punkteText(n))),
@@ -169,7 +169,7 @@ PA.ansichten = (function () {
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
       h('div.mitte', null, rundeText(R), h('h1', null, spiel.name), h('p.regel', null, spiel.regel)),
       h('div.fuss', null,
-        waehlen && h('div.vertreter', null, h('p', null, 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
+        waehlen && h('div.vertreter', null, h('p', null, spiel.rolle ? spiel.rolle.frage : 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
           h('button.knopf.leise', { type: 'button', 'aria-pressed': String(wahl === s.id), onclick: () => PA.leitung.setze('wahl/' + ich.team, { runde, id: s.id }) }, s.name)))),
         ich.team != null && (bereit ? h('p.ok', null, 'Du bist bereit.') : knopf('Ich bin bereit', () => PA.leitung.setze('bereit/' + ich.id, runde))),
         warten.length > 0 && h('p.warten', null, 'Es fehlt noch: ' + PA.aufzaehlen(warten)),
@@ -181,7 +181,7 @@ PA.ansichten = (function () {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], v = spiel.einer && ich.team != null ? ((R.lage.daten || {}).vertreter || {})[ich.team] : null;
     const zahl = h('p.zahl');
     const el = h('main.countdown', { stil: farbe(ich.team ?? 0) }, h('p', null, spiel.name), zahl,
-      v && h('p', null, v === ich.id ? 'Du spielst!' : (R.spieler[v] || {}).name + ' spielt, du darfst helfen'));
+      v && h('p', null, spiel.rolle ? (v === ich.id ? spiel.rolle.haupt : spiel.rolle.andere) : v === ich.id ? 'Du spielst!' : (R.spieler[v] || {}).name + ' spielt, du darfst helfen'));
     const zeige = () => { zahl.textContent = Math.max(1, Math.min(3, Math.ceil(bisStart() / 1000))); };
     zeige();
     const uhr = setInterval(zeige, 100);

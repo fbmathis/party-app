@@ -160,7 +160,7 @@ PA.leitung = (function () {
     const spiel = PA.spiele[L.runde(R).spiel], ctx = kontext(PA.app.ich()), k = R.lage.start;
     if (ctx.vergangen < 0) return;
     if (schluss.runde !== k) {
-      ctx.spieler().filter(s => s.test && (!spiel.einer || ctx.vertreter(s.team) === s.id)).forEach(s => spiel.testspieler(ctx, s));
+      ctx.spieler().filter(s => s.test && (!spiel.einer || spiel.rolle || ctx.vertreter(s.team) === s.id)).forEach(s => spiel.testspieler(ctx, s));
       if (spiel.takt) spiel.takt(ctx);
       const fertig = spiel.fertig ? spiel.fertig(ctx)
         : spiel.einer ? ctx.teams.every(t => !ctx.offen(ctx.vertreter(t)))
