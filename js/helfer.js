@@ -37,6 +37,21 @@ PA.tippzeit = function (e) {
   return Math.abs(jetzt - e.timeStamp) < 500 ? e.timeStamp : jetzt;
 };
 
+// Sichtbare Zeitlimite: Zahl und Balken. ende() liefert den Zeitpunkt, an dem Schluss ist.
+PA.zeitlimite = function (sekunden, ende) {
+  const balken = PA.h('i'), zahl = PA.h('b');
+  const el = PA.h('div.zeitlimite', { role: 'timer' }, PA.h('span', null, balken), zahl);
+  const zeige = () => {
+    const e = ende(), rest = e == null ? 0 : Math.max(0, Math.min(sekunden * 1000, e - PA.jetzt()));
+    balken.style.transform = `scaleX(${rest / sekunden / 1000})`;
+    zahl.textContent = Math.ceil(rest / 1000);
+    el.classList.toggle('knapp', rest < Math.min(4000, sekunden * 400));
+  };
+  zeige();
+  const uhr = setInterval(zeige, 100);
+  return { el, stopp: () => clearInterval(uhr) };
+};
+
 // Alles, was sich aus den Raumdaten ablesen lässt
 PA.lies = {
   spieler: R => Object.entries(R.spieler || {}).map(([id, s]) => ({ id, ...s }))
@@ -45,15 +60,14 @@ PA.lies = {
   aktiveTeams: R => PA.TEAMS.map((_, i) => i).filter(t => PA.lies.team(R, t).length),
   punkte: (R, t) => (R.punkte || {})[t] || 0,
   runde: R => (R.plan || [])[R.lage.runde],
-  duell: R => { const p = PA.lies.runde(R); return p && p.teams ? p.teams : null; },
   // Was ein Spieler in dieser Runde bisher geschickt hat
   live: (R, id) => { const l = (R.live || {})[id]; return l && l.runde === R.lage.runde ? l : null; },
-  wette: (R, t) => { const w = (R.wetten || {})[t]; return w && w.runde === R.lage.runde ? w : null; },
   bereit: (R, id) => (R.bereit || {})[id] === R.lage.runde,
-  // Wer spielt in dieser Runde aktiv mit?
-  mitspieler: R => {
-    const d = PA.lies.duell(R);
-    return PA.lies.spieler(R).filter(s => s.team != null && (!d || d.includes(s.team)));
+  // Bei Spielen für eine Person pro Team: Wen hat das Team bestimmt?
+  wahl: (R, t) => {
+    const m = PA.lies.team(R, t), w = (R.wahl || {})[t];
+    if (m.length === 1) return m[0].id;
+    return w && w.runde === R.lage.runde && m.some(s => s.id === w.id) ? w.id : null;
   },
   rangliste: R => PA.lies.aktiveTeams(R).map(t => ({ t, p: PA.lies.punkte(R, t) })).sort((a, b) => b.p - a.p),
 };

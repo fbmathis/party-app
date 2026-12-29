@@ -111,23 +111,25 @@ PA.app = (function () {
         wurzel.replaceChildren(laufend.el);
         return;
       }
-      const ich = app.ich(), d = L.duell(R), spiel = PA.spiele[L.runde(R).spiel], ctx = PA.leitung.kontext(ich);
+      const ich = app.ich(), spiel = PA.spiele[L.runde(R).spiel], ctx = PA.leitung.kontext(ich);
       const flaeche = PA.h('main.spiel');
       wurzel.replaceChildren(flaeche);
-      const dabei = ich.team != null && (!d || d.includes(ich.team));
-      laufend = dabei ? spiel.spielen(flaeche, ctx) : spiel.zuschauen ? spiel.zuschauen(flaeche, ctx) : null;
+      laufend = ich.team != null ? spiel.spielen(flaeche, ctx) : null;
       // Bei längeren Spielen kann die Leitung über das Menü abbrechen
       if (spiel.menue && R.leitung === app.id) {
         flaeche.classList.add('mit-menue');
         flaeche.append(PA.h('button.menueknopf', { type: 'button', onclick: PA.ansichten.menue }, 'Menü'));
       }
-      if (!laufend) flaeche.append(PA.h('p.spieltext', null, 'Du bist in keinem Team. Die anderen spielen gerade.'));
+      if (!laufend) flaeche.append(PA.h('p.spieltext', null, 'Die anderen spielen gerade. In der nächsten Runde bist du wieder dabei.'));
       return;
     }
     // Übrige Bildschirme nur neu bauen, wenn sich dafür etwas geändert hat
     const { live, uhr, ...rest } = R;
-    zeigeNeu(phase + JSON.stringify(rest), () => PA.ansichten[phase](R), erzwingen);
+    const sicht = phase === 'resultat' && namenliste(R) ? 'namen' : phase;
+    zeigeNeu(sicht + JSON.stringify(rest), () => PA.ansichten[sicht](R), erzwingen);
   }
+  // Nach Spielen, bei denen alle für sich spielen, zuerst kurz alle Namen zeigen
+  const namenliste = R => !!(R.resultat && R.resultat.personen) && PA.jetzt() < R.lage.seit + PA.PAUSE_NAMEN * 1000;
   function zeigeNeu(k, bauen, erzwingen) {
     if (k === schluessel && !erzwingen) return;
     // Solange ein Finger auf dem Bildschirm ist, nicht umbauen, sonst geht der Tipp verloren
@@ -166,8 +168,9 @@ PA.app = (function () {
   let ohneLeitung = 0;
   setInterval(() => {
     const R = app.raum;
-    if (!R) return;
+    if (!R || !R.lage) return;
     if (R.lage.phase === 'spiel') { if (schluessel && schluessel.endsWith('countdown') && PA.jetzt() >= R.lage.start) zeichnen(); }
+    if (R.lage.phase === 'resultat' && schluessel && schluessel.startsWith('namen') && !namenliste(R)) zeichnen();
     PA.leitung.takt();
   }, 50);
   setInterval(() => {

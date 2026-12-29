@@ -59,13 +59,6 @@ button, input { font: inherit; color: inherit; }
 .menueknopf { margin-left: auto; border: 0; background: var(--leise); border-radius: 10px; min-height: 44px; padding: 0 16px; font-weight: 600; font-size: 16px; }
 .mitte { margin: auto 0; padding: 20px 0; display: grid; gap: 14px; }
 .regel { font-size: 20px; } .runde, .wer { font-weight: 600; }
-.intro.duell { background: #fff; }
-.intro.duell .mitte { padding: 18px 0 6px; } .intro.duell h1 { font-size: clamp(44px, 14vw, 68px); }
-.gegner { position: relative; margin: 10px -18px 0; }
-.haelfte { padding: 16px 18px; min-height: 92px; } .haelfte b { display: block; font-size: 34px; font-stretch: 75%; line-height: 1; } 
-.vs { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); background: var(--nacht); color: #fff; border-radius: 10px; padding: 6px 14px; font-weight: 700; }
-.wette { display: grid; gap: 10px; padding-top: 14px; }
-.wettteam { color: var(--nacht); } .wettteam[aria-pressed=true] { box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--nacht); }
 
 .countdown { align-items: center; justify-content: center; text-align: center; font-size: 24px; font-weight: 700; }
 .zahl { font-size: min(70vw, 340px); line-height: .85; padding: 10px 0 24px; }
@@ -76,7 +69,6 @@ button, input { font: inherit; color: inherit; }
 .spiel > .menueknopf { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; background: rgba(255, 255, 255, .9); color: var(--nacht); min-height: 40px; }
 .werte li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; } .werte span { text-align: right; font-variant-numeric: tabular-nums; }
 .trinkt { font-weight: 700; } .trinkt.du { background: var(--nacht); color: #fff; padding: 12px 16px; border-radius: 12px; }
-.wettinfo { font-size: 16px; } .wettinfo span { display: block; }
 .tafel { background: #fff; margin: auto -18px calc(-1 * max(18px, env(safe-area-inset-bottom))); padding: 18px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .rangliste { display: grid; gap: 5px; }
 .rangliste li { display: flex; align-items: center; gap: 10px; }
@@ -90,36 +82,20 @@ button, input { font: inherit; color: inherit; }
 .ampel[data-licht=rot] .licht { background: #E8313A; } .ampel[data-licht=gruen] { background: #19C46B; color: var(--nacht); } .ampel[data-licht=gruen] .licht { background: #fff; }
 .ampel-wort { font-size: 34px; font-weight: 800; }
 .versuche { display: flex; gap: 12px; } .versuch { min-width: 86px; text-align: center; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, .16); font-weight: 700; font-variant-numeric: tabular-nums; }
-
-.seil { flex: 1; position: relative; overflow: hidden; }
-.seil-decke, .seil-strich { position: absolute; inset: 0; transition: transform .15s linear; transform-origin: top; }
-.seil-strich::before { content: ''; position: absolute; inset: -5px 0 auto; height: 10px; background: var(--nacht); }
-.seil-info { position: absolute; left: 20px; display: grid; font-weight: 700; font-size: 22px; pointer-events: none; }
-.seil-info.oben { top: max(16px, env(safe-area-inset-top)); } .seil-info.unten { bottom: max(16px, env(safe-area-inset-bottom)); }
-.seil-zahl { font-size: 96px; font-stretch: 75%; line-height: .9; font-variant-numeric: tabular-nums; }
-.restzeit { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); background: var(--nacht); color: #fff; border-radius: 14px; min-width: 74px; text-align: center; font-size: 40px; font-weight: 800; padding: 6px 12px; pointer-events: none; }
-
-.bahn { padding: 10px 18px; } .bahn-name { font-weight: 800; font-size: 20px; } .bahn-wer { font-size: 16px; }
-.bahn-punkte { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 4px 0; } .bahn-punkte i { aspect-ratio: 1; border-radius: 3px; background: var(--leise); } .bahn-punkte .voll { background: var(--nacht); }
 .tilejagd { flex: 1; display: flex; flex-direction: column; background: var(--nacht); color: var(--nacht); }
-.tilejagd .bahn:first-child { padding-top: max(10px, env(safe-area-inset-top)); }
 .tile-hinweis { color: #fff; font-weight: 700; font-size: 22px; padding: 14px 18px 4px; min-height: 48px; }
 .tiles { flex: 1; display: grid; grid-template: repeat(4, 1fr) / repeat(3, 1fr); gap: 10px; padding: 10px 18px max(18px, env(safe-area-inset-bottom)); max-width: 560px; width: 100%; margin: 0 auto; }
 .tile { border: 0; border-radius: 14px; background: rgba(255, 255, 255, .14); touch-action: none; }
 .tile.an { background: var(--team); box-shadow: inset 0 0 0 5px #fff; } .gesperrt .tile { background: #6B2A3E; }
 .tilejagd:not(.aktiv) .tiles { opacity: .45; }
-.bahnen { flex: 1; display: flex; flex-direction: column; } .bahnen .bahn { flex: 1; display: grid; align-content: center; gap: 12px; }
-.bahnen .bahn-name { font-size: 64px; font-stretch: 75%; line-height: 1; } .bahnen .bahn-punkte { grid-template-columns: repeat(10, 1fr); gap: 6px; } .bahnen .bahn-wer { font-size: 22px; font-weight: 600; }
 
 .menue { border: 0; border-radius: 18px; padding: 22px; width: min(92vw, 400px); color: var(--nacht); } .menue[open] { display: grid; gap: 10px; justify-items: center; text-align: center; } .menue::backdrop { background: rgba(27, 31, 75, .7); } .menue .code { margin: 0; }
 .meldung, .offline { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; background: #fff; color: var(--nacht); border: 3px solid var(--nacht); padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; width: max-content; max-width: 90vw; }
 .offline { top: 10px; bottom: auto; }
-@media (prefers-reduced-motion: reduce) { .seil-decke, .seil-strich { transition: none; } }
 
 /* Bausteine für die weiteren Spiele */
 .riesenzahl { font-weight: 800; font-stretch: 75%; font-size: min(38vw, 200px); line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
 .riesenwort { font-weight: 800; font-stretch: 75%; font-size: clamp(44px, 15vw, 84px); line-height: 1; text-align: center; overflow-wrap: anywhere; }
-.loesung { font-size: clamp(38px, 13vw, 72px); }
 .spieltext { font-weight: 600; font-size: 20px; text-align: center; }
 .spiel > .spieltext { margin: auto; color: #fff; padding: 20px; }
 .tippfeld { flex: 1; background: var(--nacht); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
@@ -131,29 +107,23 @@ button, input { font: inherit; color: inherit; }
 .brettspiel > * { width: 100%; max-width: 520px; margin-inline: auto; }
 .scrollt { overflow-y: auto; justify-content: flex-start; touch-action: pan-y; } .scrollt > :last-child { margin-top: auto; }
 .brettkopf { display: flex; justify-content: space-between; font-weight: 600; } .kopfzahl { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.vorbei > :not(.brettkopf) { opacity: .3; }
+
 .brettspiel button { border: 0; border-radius: 14px; color: inherit; cursor: pointer; }
 .brettkopf + .riesenwort { margin-block: auto; font-size: clamp(72px, 26vw, 140px); }
 .farbknoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .farbknoepfe button { height: min(17vh, 130px); }
 .farbbrett { display: grid; gap: 7px; aspect-ratio: 1; margin-block: auto; } .farbbrett button { border-radius: 9px; padding: 0; } .farbbrett.gesperrt { opacity: .25; }
-.zahlenbrett { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-block: auto; } .zahlenbrett button { aspect-ratio: .9; font-size: 34px; font-weight: 800; background: rgba(255, 255, 255, .16); padding: 0; }
-.zahlenbrett .meins { background: var(--team); color: var(--nacht); } .zahlenbrett .weg { opacity: .18; } .zahlenbrett.gesperrt button { background: #6B2A3E; color: #fff; }
+.zahlenbrett { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-block: auto; } .zahlenbrett button { aspect-ratio: 1.05; font-size: 30px; font-weight: 800; background: rgba(255, 255, 255, .16); padding: 0; }
+.zahlenbrett .meins { background: var(--team); color: var(--nacht); } .zahlenbrett .weg { opacity: .18; } 
 .punktfeld { position: relative; flex: 1; } .punktfeld i { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #FFC42E; }
 .ziffern { display: grid; gap: 12px; } .anzeige { font-size: 56px; font-weight: 800; font-stretch: 75%; text-align: center; line-height: 1.1; }
 .tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; } .tasten button { min-height: clamp(50px, 9vh, 68px); font-size: 28px; font-weight: 700; background: rgba(255, 255, 255, .16); } .tasten .ok-taste { background: #FFC42E; color: var(--nacht); } .ok-taste:disabled { opacity: .35; }
 .unten { display: grid; gap: 10px; }
 .frage { font-size: 26px; font-weight: 700; line-height: 1.2; text-align: center; }
-.antworten { display: grid; gap: 8px; } .antworten button { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--nacht); min-height: 58px; padding: 8px 18px; font-size: 20px; font-weight: 600; text-align: left; }
-.antworten button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--nacht), 0 0 0 8px #fff; } .antworten button:disabled:not([aria-pressed=true]) { opacity: .6; }
-.einsatz { padding-top: 12px; } .einsatz .knopf { background: rgba(255, 255, 255, .16); }
-.zahlenwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; } .zahlenwahl button { min-height: 110px; font-size: 56px; font-weight: 800; background: var(--team); color: var(--nacht); }
-.paarung { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -18px 0; width: auto !important; max-width: none !important; color: var(--nacht); } .paarung p { padding: 10px 18px; } .paarung b { font-size: 22px; margin-right: 6px; }
-.stoppuhr { font-size: 48px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
-.abstimmung { display: grid; gap: 12px; } .abstimmung .antworten button { min-height: 76px; font-size: 18px; } .abstimmung b { font-size: 26px; }
 .buchstaben { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block: auto; } .buchstaben span { background: #fff; color: var(--nacht); border-radius: 10px; font-size: 44px; font-weight: 800; width: 1.35em; text-align: center; line-height: 1.35; }
 .info { font-weight: 700; font-size: 20px; }
 .brettspiel :focus-visible { outline-color: #fff; }
-@media (max-height: 740px) { .brettspiel { gap: 12px; } .frage { font-size: 22px; } .tasten button { min-height: 50px; } .anzeige { font-size: 44px; } .abstimmung .antworten button { min-height: 60px; } .zahlenbrett button { aspect-ratio: 1; } .antworten button { min-height: 50px; } }
+@media (max-height: 740px) { .brettspiel { gap: 12px; } .frage { font-size: 22px; } .tasten button { min-height: 50px; } .anzeige { font-size: 44px; } .zahlenbrett button { aspect-ratio: 1.15; } .zahlenbrett { gap: 7px; } .ana-wahl button { min-height: 50px; } .haende li { min-height: 42px; } .zeichenwahl span { font-size: 42px; } .buchstaben span { font-size: 36px !important; } .namensliste li { min-height: 36px; padding-block: 4px; } .namen h1 { font-size: 36px; } .intro h1 { font-size: 52px; } .intro .regel { font-size: 18px; } .intro .mitte { padding: 8px 0; }
+}
 
 /* Teams zusammenstellen per Ziehen */
 .ohne { margin: -8px -18px -16px; padding: 6px 18px; min-height: 48px; } .ohne .chip.ich { box-shadow: 0 0 0 2px #fff; } .ohne p { font-size: 16px; font-weight: 600; }
@@ -170,11 +140,41 @@ button, input { font: inherit; color: inherit; }
 .dialogfuss { position: sticky; bottom: 0; background: #fff; padding: 12px 0 max(14px, env(safe-area-inset-bottom)); }
 .oder { display: grid; gap: 8px; } .start .oder .knopf { margin-top: 0; }
 
+/* Zeitlimite und Stand der Teams */
+.zeitlimite { display: flex; align-items: center; gap: 12px; color: #fff; pointer-events: none; }
+.zeitlimite span { flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .18); overflow: hidden; } .zeitlimite i { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform .1s linear; }
+.zeitlimite b { font-size: 26px; min-width: 1.5em; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; }
+.zeitlimite.knapp i { background: #FF6A5E; } .zeitlimite.knapp b { color: #FF9C93; }
+.standbalken { display: grid; gap: 4px; } .standbalken span { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; } .standbalken span:first-child { height: 14px; border-radius: 7px; } .standbalken i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); transition: transform .15s; }
+.tilejagd > .zeitlimite, .tilejagd > .standbalken { margin: 0 18px; } .tilejagd > .zeitlimite { margin-top: max(12px, env(safe-area-inset-top)); margin-bottom: 8px; }
+.tiles { grid-template: repeat(6, 1fr) / repeat(4, 1fr); gap: 7px; } .tile { border-radius: 10px; }
+.zahlenjagd .tile-hinweis { padding: 0; min-height: 0; } .zahlenjagd { gap: 12px; }
+.eingefroren { background: #A3202B; } .eingefroren .zahlenbrett { opacity: .3; }
+.treffer > .zeitlimite { position: absolute; inset: max(14px, env(safe-area-inset-top)) 18px auto; }
+
+/* Rennauto */
+.rennen { flex: 1; min-height: 0; background: #14402F; color: #fff; display: flex; flex-direction: column; } .rennen > .zeitlimite { margin: max(12px, env(safe-area-inset-top)) 18px 0; }
+.strecke { flex: 1; min-height: 0; padding: 6px 8px; } .strecke svg { width: 100%; height: 100%; display: block; }
+.strecke path { stroke-linejoin: round; } .strecke .rand { fill: none; stroke: #fff; stroke-width: 58; } .strecke .belag { fill: none; stroke: #4B4F6B; stroke-width: 53; } .mitte-linie { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 1.5; stroke-dasharray: 9 9; }
+.renn-fuss { color: var(--nacht); display: flex; justify-content: space-between; align-items: baseline; padding: 14px 18px max(16px, env(safe-area-inset-bottom)); font-weight: 800; } .renn-runde { font-size: 22px; } .renn-rang { font-size: 38px; font-stretch: 75%; line-height: 1; }
+
+/* Spiele für eine Person pro Team */
+.vertreter { display: grid; gap: 8px; font-weight: 600; } .vertreter [aria-pressed=true] { background: #fff; box-shadow: 0 0 0 3px var(--nacht); }
+.rolle { font-weight: 700; } .mit-menue .rolle { margin-top: -44px; min-height: 32px; padding-right: 90px; }
+.pips { display: flex; gap: 8px; } .pips i { flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .18); } .pips .voll { background: var(--team); }
+.ana-inhalt { display: grid; gap: 18px; align-content: center; flex: 1; } .ana-wahl { display: grid; gap: 9px; } .ana-wahl button { min-height: 58px; font-size: 24px; font-weight: 800; letter-spacing: .04em; background: var(--team); color: var(--nacht); touch-action: manipulation; }
+.brettspiel button:disabled { cursor: default; } .ana-wahl button:disabled { opacity: .75; }
+.andere-teams { display: flex; gap: 6px; } .andere-teams span { flex: 1; border-radius: 8px; padding: 6px 2px; text-align: center; color: var(--nacht); font-weight: 800; font-size: 15px; white-space: nowrap; }
+.haende { display: grid; gap: 6px; } .haende li { color: var(--nacht); border-radius: 10px; padding: 4px 14px; min-height: 50px; display: flex; justify-content: space-between; align-items: center; } .haende .raus { opacity: .4; } .hand { font-weight: 700; font-size: 18px; } .haende .hand { font-size: 24px; }
+.zeichenwahl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .zeichenwahl button { background: rgba(255, 255, 255, .16); font-weight: 700; padding: 10px 4px 12px; touch-action: manipulation; } .zeichenwahl span { display: block; font-size: 54px; line-height: 1.2; } .zeichenwahl [aria-pressed=true] { background: var(--team); color: var(--nacht); } .zeichenwahl button:disabled:not([aria-pressed=true]) { opacity: .4; }
+
+/* Namensliste */
+.namen { color: #fff; gap: 12px; justify-content: center; } .namen h1 { font-size: clamp(38px, 12vw, 56px); }
+.namensliste { display: grid; gap: 5px; } .namensliste li { color: var(--nacht); display: grid; grid-template-columns: 1.7em 1fr auto; gap: 6px; align-items: center; border-radius: 8px; padding: 6px 14px; min-height: 42px; font-variant-numeric: tabular-nums; } .namensliste .ich { box-shadow: inset 0 0 0 4px #fff; }
+.start-knopf small { display: block; font-size: 14px; font-weight: 600; }
+
 /* Kleine Handys: alles etwas enger, damit die Knöpfe ohne Scrollen sichtbar sind */
 @media (max-height: 740px) {
-  .intro.duell { font-size: 16px; } .intro.duell .mitte { padding: 10px 0 0; gap: 8px; } .intro.duell h1 { font-size: 40px; } .intro.duell .regel { font-size: 16px; line-height: 1.3; }
-  .intro.duell .kopf { min-height: 40px; } .gegner { margin-top: 6px; } .haelfte { padding: 9px 18px; min-height: 0; } .haelfte b { font-size: 26px; }
-  .intro.duell .knopf { min-height: 50px; } .wette { padding-top: 8px; gap: 9px; line-height: 1.3; } .intro.duell .fuss { padding-top: 10px; } .intro.duell .warten { font-size: 14px; }
-  .resultat { font-size: 16px; } .resultat h1 { font-size: 44px; } .wettinfo { font-size: 14px; } .balken { padding: 4px 12px; } .tafel { padding-top: 12px; gap: 9px; }
+  .resultat { font-size: 16px; } .resultat h1 { font-size: 44px; } .balken { padding: 4px 12px; } .tafel { padding-top: 12px; gap: 9px; }
 }
-.mit-menue .scrollt { padding-top: max(60px, env(safe-area-inset-top)); } .mit-menue .paarung { margin-top: -60px; }
+.mit-menue .scrollt { padding-top: max(60px, env(safe-area-inset-top)); }

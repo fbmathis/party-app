@@ -10,59 +10,52 @@ PA.leitung = (function () {
   // Paket mit allem, was ein Spiel wissen muss. Liest immer den neusten Stand.
   function kontext(ich) {
     const raum = () => PA.app.raum;
-    return {
+    const ctx = {
       ich,
       get nr() { return (L.runde(raum()) || {}).nr; },
-      get duell() { return L.duell(raum()); },
-      get teams() { return L.duell(raum()) || L.aktiveTeams(raum()); },
+      get teams() { return L.aktiveTeams(raum()); },
       get start() { return raum().lage.start; },
       get daten() { return raum().lage.daten || {}; },
       get vergangen() { return PA.jetzt() - raum().lage.start; },
       mitglieder: t => L.team(raum(), t),
+      spieler: () => L.spieler(raum()).filter(s => s.team != null),
       live: id => L.live(raum(), id),
       name: id => ((raum().spieler || {})[id] || {}).name || '?',
+      // Wer spielt für dieses Team? (nur bei Spielen für eine Person)
+      vertreter: t => (ctx.daten.vertreter || {})[t],
+      // Ist die Person noch da und noch nicht fertig?
+      offen: id => { const s = (raum().spieler || {})[id]; return !!s && s.online && !(ctx.live(id) || {}).fertig; },
       sende: w => setze('live/' + ich.id, { runde: raum().lage.runde, ...w }),
       sendeFuer: (id, w) => setze('live/' + id, { runde: raum().lage.runde, ...w }),
+      schreibe: (pfad, wert) => setze('lage/daten/' + pfad, wert),
     };
+    return ctx;
   }
 
-  // Reihenfolge des Abends: jedes Team einmal gegen jedes andere,
-  // dazwischen immer ein Spiel für alle. Mit nurSpiel: eine einzige Runde zum Ausprobieren.
-  function planen(R, nurSpiel) {
-    const teams = L.aktiveTeams(R), paare = [];
-    teams.forEach((a, i) => teams.slice(i + 1).forEach(b => paare.push([a, b])));
-    // Paare so ordnen, dass möglichst kein Team zweimal hintereinander dran ist
-    const reihe = [], rest = PA.mischen(paare);
-    while (rest.length) {
-      const letzte = reihe[reihe.length - 1] || [];
-      const i = Math.max(0, rest.findIndex(p => !p.some(t => letzte.includes(t))));
-      reihe.push(rest.splice(i, 1)[0]);
-    }
-    // Beim Ausprobieren spielt das Team der Leitung im Duell immer mit
-    const mitMir = l => l.find(p => p.includes(((R.spieler || {})[R.leitung] || {}).team)) || l[0];
+  // Reihenfolge des Abends: jedes Spiel so oft wie gewünscht, nie zweimal hintereinander.
+  // Mit nurSpiel: eine einzige Runde zum Ausprobieren.
+  function planen(durchgaenge, nurSpiel) {
     let plan = [];
-    if (nurSpiel) {
-      plan = [PA.spiele[nurSpiel].art === 'duell' ? { spiel: nurSpiel, teams: mitMir(PA.mischen(reihe)) } : { spiel: nurSpiel }];
-    } else {
-      // Zuerst jedes Spiel einmal, danach die Spiele aus PA.MEHRMALS
-      const auswahl = (art, n) => {
-        const alle = PA.mischen(Object.keys(PA.spiele).filter(k => PA.spiele[k].art === art));
-        const l = alle.slice(0, n);
-        for (let i = 0; l.length < n; i++) l.push(PA.MEHRMALS[art][i % PA.MEHRMALS[art].length]);
-        return PA.mischen(l);
-      };
-      const anzahl = Math.max(reihe.length, 6);
-      const g = auswahl('gruppe', anzahl), d = auswahl('duell', anzahl);
-      for (let i = 0; i < anzahl; i++) plan.push({ spiel: g[i] }, { spiel: d[i], teams: reihe[i % reihe.length] });
+    if (nurSpiel) plan = [{ spiel: nurSpiel }];
+    else {
+      for (let i = 0; i < durchgaenge; i++) {
+        let l = PA.mischen(Object.keys(PA.spiele));
+        if (plan.length && l[0] === plan[plan.length - 1].spiel) l.push(l.shift());
+        plan.push(...l.map(spiel => ({ spiel })));
+      }
       plan.slice(-PA.DOPPELTE_RUNDEN).forEach(p => { p.doppelt = true; });
     }
-    // Fragen und Wörter verteilen, ohne Wiederholung
+    // Fragen und Wörter verteilen. Wiederholt wird erst, wenn alle dran waren.
     const vorrat = {};
     plan.forEach(p => {
       const s = PA.spiele[p.spiel];
       if (!s.vorrat) return;
-      vorrat[p.spiel] = vorrat[p.spiel] || PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i));
-      p.nr = vorrat[p.spiel].pop();
+      const anzahl = s.proRunde || 1;
+      p.nr = [];
+      while (p.nr.length < anzahl) {
+        if (!(vorrat[p.spiel] || []).length) vorrat[p.spiel] = PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i));
+        p.nr.push(vorrat[p.spiel].pop());
+      }
     });
     return plan;
   }
@@ -76,7 +69,7 @@ PA.leitung = (function () {
     aendere(w);
   }
 
-  function abendStarten(nurSpiel) {
+  function abendStarten(durchgaenge, nurSpiel) {
     const R = structuredClone(PA.app.raum), w = {};
     // Wer noch kein Team hat, kommt ins kleinste
     L.spieler(R).filter(s => s.team == null).forEach(s => {
@@ -85,55 +78,48 @@ PA.leitung = (function () {
     });
     if (L.aktiveTeams(R).length < 2) return false;
     const punkte = {};
-    L.aktiveTeams(R).forEach(t => { punkte[t] = PA.STARTPUNKTE; });
-    aendere({ ...w, punkte, plan: planen(R, nurSpiel), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
-      live: null, wetten: null, bereit: null, resultat: null });
+    L.aktiveTeams(R).forEach(t => { punkte[t] = 0; });
+    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
+      live: null, wahl: null, bereit: null, resultat: null });
     return true;
   }
 
   function rundeStarten() {
     const R = PA.app.raum, spiel = PA.spiele[L.runde(R).spiel];
     if (R.lage.phase !== 'intro') return;
-    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, start: Math.round(PA.jetzt()) + 4000,
-      daten: spiel.vorbereiten(kontext(PA.app.ich())) } });
+    const start = Math.round(PA.jetzt()) + 4000, vertreter = {};
+    if (spiel.einer) L.aktiveTeams(R).forEach(t => {
+      const m = L.team(R, t);
+      vertreter[t] = L.wahl(R, t) || (m.find(s => s.online && !s.test) || m[0]).id;
+    });
+    const daten = spiel.vorbereiten(kontext(PA.app.ich()), start);
+    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
+  }
+
+  // Punkte nach Rang. Wer gleich gut ist, teilt sich die Punkte der betroffenen Ränge.
+  function punkteVerteilen(reihe, mal) {
+    const tabelle = PA.PUNKTE[reihe.length], plus = {};
+    for (let i = 0; i < reihe.length;) {
+      let j = i;
+      while (j < reihe.length && reihe[j].wert === reihe[i].wert) j++;
+      const punkte = Math.ceil(PA.schnitt(tabelle.slice(i, j))) * mal;
+      for (let k = i; k < j; k++) { plus[reihe[k].t] = punkte; reihe[k].rang = i + 1; }
+      i = j;
+    }
+    return plus;
   }
 
   function auswerten() {
-    const R = PA.app.raum, p = L.runde(R), spiel = PA.spiele[p.spiel], ctx = kontext(PA.app.ich());
-    const e = spiel.auswerten(ctx), mal = p.doppelt ? 2 : 1;
-    const plus = {}, r = { runde: R.lage.runde, texte: {} };
+    const R = PA.app.raum, p = L.runde(R), ctx = kontext(PA.app.ich());
+    const e = PA.spiele[p.spiel].auswerten(ctx), v = e.besser === 'klein' ? 1 : -1;
+    const reihe = ctx.teams.map(t => ({ t, ...e.werte[t] })).sort((a, b) => v * (a.wert - b.wert));
+    const plus = punkteVerteilen(reihe, p.doppelt ? 2 : 1), letzter = reihe[reihe.length - 1];
+    const r = { runde: R.lage.runde, plus, reihe: reihe.map(x => ({ t: x.t, rang: x.rang, text: x.text })) };
     if (e.info) r.info = e.info;
-    if (e.niemand) r.niemand = true;
-    if (e.plus) {                                 // das Spiel verteilt die Punkte selbst
-      Object.entries(e.plus).forEach(([t, n]) => { plus[t] = n * mal; });
-      r.reihe = e.reihe; r.texte = e.texte; r.trinkt = e.trinkt;
-    } else if (p.teams) {
-      r.sieger = e.sieger ?? -1;                  // -1 = unentschieden
-      r.texte = e.texte;
-      if (r.sieger >= 0) {
-        plus[r.sieger] = PA.DUELL_PUNKTE * mal;
-        r.trinkt = [p.teams.find(t => t !== r.sieger)];
-        L.aktiveTeams(R).filter(t => !p.teams.includes(t)).forEach(t => {
-          const w = L.wette(R, t);
-          if (w && w.einsatz) plus[t] = w.auf === r.sieger ? w.einsatz : -w.einsatz;
-        });
-      }
-    } else {
-      const v = e.besser === 'klein' ? 1 : -1;
-      const reihe = ctx.teams.map(t => ({ t, ...e.werte[t] })).sort((a, b) => v * (a.wert - b.wert));
-      const punkte = PA.GRUPPEN_PUNKTE[reihe.length];
-      reihe.forEach((x, i) => {
-        // Gleicher Wert, gleicher Rang
-        x.rang = i && reihe[i - 1].wert === x.wert ? reihe[i - 1].rang : i;
-        plus[x.t] = punkte[x.rang] * mal; r.texte[x.t] = x.text;
-      });
-      r.reihe = reihe.map(x => x.t);
-      const letzter = reihe[reihe.length - 1];
-      if (letzter.rang > 0) r.trinkt = reihe.filter(x => x.rang === letzter.rang).map(x => x.t);
-    }
-    r.plus = plus;
+    if (letzter.rang > 1) r.trinkt = reihe.filter(x => x.rang === letzter.rang).map(x => x.t);
+    if (e.personen) r.personen = e.personen.sort((a, b) => v * (a.wert - b.wert)).map(({ id, text }) => ({ name: ctx.name(id), team: R.spieler[id].team, text }));
     const punkte = {};
-    L.aktiveTeams(R).forEach(t => { punkte[t] = Math.max(0, L.punkte(R, t) + (plus[t] || 0)); });
+    ctx.teams.forEach(t => { punkte[t] = L.punkte(R, t) + plus[t]; });
     aendere({ resultat: r, punkte, 'lage/phase': 'resultat', 'lage/seit': PA.jetzt() });
   }
 
@@ -142,23 +128,20 @@ PA.leitung = (function () {
     aendere({ lage: n < R.plan.length ? { phase: 'intro', runde: n, seit: PA.jetzt() } : { phase: 'ende', runde: n } });
   }
 
-  // Läuft fünfmal pro Sekunde, aber nur auf dem Handy der Leitung
+  // Läuft zwanzigmal pro Sekunde, aber nur auf dem Handy der Leitung
   function takt() {
     const R = PA.app.raum;
     if (!R || !R.lage || R.leitung !== PA.app.id) return;
-    const { phase } = R.lage;
-    if (phase === 'intro') introTakt(R);
-    if (phase === 'spiel') spielTakt(R);
+    if (R.lage.phase === 'intro') introTakt(R);
+    if (R.lage.phase === 'spiel') spielTakt(R);
   }
 
   function introTakt(R) {
-    const tests = L.spieler(R).filter(s => s.test);
     if (PA.jetzt() - R.lage.seit > 800) {
-      const w = {}, d = L.duell(R);
-      tests.forEach(s => { if (!L.bereit(R, s.id)) w['bereit/' + s.id] = R.lage.runde; });
-      if (d) L.aktiveTeams(R).filter(t => !d.includes(t) && !L.wette(R, t) && L.team(R, t).every(s => s.test)).forEach(t => {
-        w['wetten/' + t] = { runde: R.lage.runde, auf: d[Math.random() < 0.5 ? 0 : 1], einsatz: Math.min(L.punkte(R, t), PA.mischen([1, 3, 5])[0]) };
-      });
+      const w = {}, runde = R.lage.runde;
+      L.spieler(R).filter(s => s.test && !L.bereit(R, s.id)).forEach(s => { w['bereit/' + s.id] = runde; });
+      if (PA.spiele[L.runde(R).spiel].einer) L.aktiveTeams(R).filter(t => !L.wahl(R, t) && L.team(R, t).every(s => s.test))
+        .forEach(t => { w['wahl/' + t] = { runde, id: PA.mischen(L.team(R, t))[0].id }; });
       if (Object.keys(w).length) { aendere(w); return; }
     }
     if (!wartenAuf(R).length) rundeStarten();
@@ -166,21 +149,24 @@ PA.leitung = (function () {
 
   // Auf wen warten wir noch? Liste von Namen.
   function wartenAuf(R) {
-    const d = L.duell(R);
-    const liste = L.mitspieler(R).filter(s => s.online && !L.bereit(R, s.id)).map(s => s.name);
-    if (d && PA.jetzt() - R.lage.seit < PA.WETTZEIT * 1000)
-      L.aktiveTeams(R).filter(t => !d.includes(t) && !L.wette(R, t) && L.team(R, t).some(s => s.online))
-        .forEach(t => liste.push('Wette von ' + PA.TEAMS[t].name));
+    const liste = L.spieler(R).filter(s => s.team != null && s.online && !L.bereit(R, s.id)).map(s => s.name);
+    if (PA.spiele[L.runde(R).spiel].einer)
+      L.aktiveTeams(R).filter(t => !L.wahl(R, t)).forEach(t => liste.push('Wahl von ' + PA.TEAMS[t].name));
     return liste;
   }
 
+  let schluss = { runde: null, seit: 0 };         // seit wann ist das laufende Spiel fertig?
   function spielTakt(R) {
-    const spiel = PA.spiele[L.runde(R).spiel], ctx = kontext(PA.app.ich());
+    const spiel = PA.spiele[L.runde(R).spiel], ctx = kontext(PA.app.ich()), k = R.lage.start;
     if (ctx.vergangen < 0) return;
-    (spiel.zuschauerTesten ? L.spieler(R) : L.mitspieler(R)).filter(s => s.test && s.team != null).forEach(s => spiel.testspieler(ctx, s));
-    const fertig = spiel.fertig ? spiel.fertig(ctx)
-      : L.mitspieler(R).filter(s => s.online).every(s => (ctx.live(s.id) || {}).fertig);
-    if (fertig || ctx.vergangen > spiel.dauer(ctx.daten)) auswerten();
+    if (schluss.runde !== k) {
+      ctx.spieler().filter(s => s.test && (!spiel.einer || ctx.vertreter(s.team) === s.id)).forEach(s => spiel.testspieler(ctx, s));
+      if (spiel.takt) spiel.takt(ctx);
+      const fertig = spiel.fertig ? spiel.fertig(ctx)
+        : spiel.einer ? ctx.teams.every(t => !ctx.offen(ctx.vertreter(t)))
+        : ctx.spieler().every(s => !ctx.offen(s.id));
+      if (fertig || ctx.vergangen > spiel.dauer(ctx.daten)) schluss = { runde: k, seit: PA.jetzt() };
+    } else if (PA.jetzt() - schluss.seit > PA.PAUSE_EIGENES * 1000) auswerten();   // zuerst das eigene Resultat zeigen
   }
 
   function testspieler() {
@@ -190,5 +176,35 @@ PA.leitung = (function () {
     setze('spieler/test' + PA.app.neueId(), { name: frei[0], test: true, online: true, seit: PA.jetzt(), team: PA.app.kleinstesTeam(PA.app.raum) });
   }
 
-  return { kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, weiter, wartenAuf, testspieler, setze, aendere };
+  // ---------- Bausteine für die Auswertung in den Spielen ----------
+  // Alle spielen für sich: Der Teamwert ist der Durchschnitt, dazu gibt es die Namensliste.
+  // wert(live) liefert die Zahl einer Person, live ist null, wenn sie nichts geschickt hat.
+  function einzelwertung(ctx, { wert, besser, text, personText }) {
+    const werte = {};
+    ctx.teams.forEach(t => {
+      const w = PA.schnitt(ctx.mitglieder(t).map(s => wert(ctx.live(s.id))));
+      werte[t] = { wert: w, text: text(w) };
+    });
+    return { werte, besser, personen: ctx.spieler().map(s => {
+      const l = ctx.live(s.id), w = wert(l);
+      return { id: s.id, wert: w, text: (personText || (x => text(x)))(w, l) };
+    }) };
+  }
+  // Rennen: Schluss, sobald alle ausser dem letzten Team im Ziel sind
+  function rennenVorbei(ctx, zielzeit) {
+    const z = ctx.teams.map(t => zielzeit(ctx, t)).filter(Boolean);
+    return z.length === ctx.teams.length || (z.length === ctx.teams.length - 1 && PA.jetzt() > Math.max(...z) + 700);
+  }
+  function rennwertung(ctx, zielzeit, stand, total) {
+    const werte = {};
+    ctx.teams.forEach(t => {
+      const z = zielzeit(ctx, t);
+      werte[t] = z ? { wert: z - ctx.start, text: PA.sekunden(z - ctx.start) }
+        : { wert: 1e7 - stand(ctx, t), text: total(Math.min(stand(ctx, t))) };
+    });
+    return { werte, besser: 'klein' };
+  }
+
+  return { kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, weiter, wartenAuf, testspieler, setze, aendere,
+    einzelwertung, rennenVorbei, rennwertung };
 })();

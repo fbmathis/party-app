@@ -1,19 +1,9 @@
 // PUNKTLANDUNG und VOLLTREFFER: genau im richtigen Moment tippen. Alle gleichzeitig.
 (function () {
   const { h } = PA;
-  // Teamwert = Durchschnitt der Personen, kleiner ist besser
-  const nachDurchschnitt = (ctx, feld, ersatz, text) => {
-    const werte = {};
-    ctx.teams.forEach(t => {
-      const w = PA.schnitt(ctx.mitglieder(t).map(s => (ctx.live(s.id) || {})[feld] ?? ersatz));
-      werte[t] = { wert: w, text: text(w) };
-    });
-    return { werte, besser: 'klein' };
-  };
-
   const ZIEL = 7000, SICHTBAR = 2000, ENDE = 12000;
   PA.spiele.punktlandung = {
-    name: 'Punktlandung', art: 'gruppe',
+    name: 'Punktlandung',
     regel: 'Eine Uhr läuft los und verschwindet nach 2 Sekunden. Tippe auf den Bildschirm, wenn genau 7 Sekunden vorbei sind.',
     vorbereiten: () => ({}),
     spielen(el, ctx) {
@@ -41,7 +31,8 @@
       return { stopp: () => cancelAnimationFrame(rahmen) };
     },
     dauer: () => ENDE + 2500,
-    auswerten: ctx => nachDurchschnitt(ctx, 'daneben', ENDE - ZIEL, w => PA.sekunden(w) + ' daneben'),
+    auswerten: ctx => PA.leitung.einzelwertung(ctx, { besser: 'klein', wert: l => l ? l.daneben : ENDE - ZIEL,
+      text: w => PA.sekunden(w) + ' daneben', personText: (w, l) => l ? PA.sekunden(l.zeit) : 'nicht gestoppt' }),
     testspieler(ctx, s) {
       if (!ctx.live(s.id) && ctx.vergangen > 7500) { const d = Math.round(PA.zufall(50, 1200)); ctx.sendeFuer(s.id, { zeit: ZIEL + d, daneben: d, fertig: true }); }
     },
@@ -49,15 +40,16 @@
 
   const TEMPI = [2600, 2000, 1500];               // Dauer für einmal hin und her, in Millisekunden
   PA.spiele.volltreffer = {
-    name: 'Volltreffer', art: 'gruppe',
+    name: 'Volltreffer',
     regel: 'Ein Balken saust auf und ab. Tippe, wenn er genau auf der Linie in der Mitte ist. Du hast drei Versuche, und es wird immer schneller.',
     vorbereiten: () => ({}),
     spielen(el, ctx) {
+      const werte = []; let beginn = performance.now(), pause = false, fertig = false, rahmen, warten;
       const balken = h('div.treffer-balken'), text = h('p.spieltext', null, 'Tippe in der Mitte');
       const felder = TEMPI.map(() => h('span.versuch', null, '–'));
-      const f = h('div.treffer', { onpointerdown: tippen }, h('div.treffer-ziel'), balken, h('div.treffer-info', null, text, h('div.versuche', null, felder)));
+      const limite = PA.zeitlimite(7, () => fertig || pause ? null : PA.jetzt() + 7000 - (performance.now() - beginn));
+      const f = h('div.treffer', { onpointerdown: tippen }, h('div.treffer-ziel'), balken, limite.el, h('div.treffer-info', null, text, h('div.versuche', null, felder)));
       el.append(f);
-      const werte = []; let beginn = performance.now(), pause = false, fertig = false, rahmen, warten;
       const alt = ctx.live(ctx.ich.id);
       if (alt && alt.fertig) { fertig = true; text.textContent = 'Du bist fertig.'; }
       // Lage von -1 (oben) bis 1 (unten)
@@ -68,7 +60,7 @@
         text.textContent = wert < 4 ? 'Volltreffer!' : wert < 15 ? 'Knapp!' : 'Daneben';
         setze(l); pause = true; werte.push(Math.round(wert * 10) / 10);
         warten = setTimeout(() => {
-          if (werte.length === TEMPI.length) { fertig = true; ctx.sende({ daneben: PA.schnitt(werte), fertig: true }); }
+          if (werte.length === TEMPI.length) { fertig = true; const d = PA.schnitt(werte); text.textContent = `Im Schnitt ${Math.round(d)} % daneben`; ctx.sende({ daneben: d, fertig: true }); }
           else { pause = false; beginn = performance.now(); text.textContent = 'Nochmals, schneller!'; }
         }, 1000);
       }
@@ -84,10 +76,10 @@
         const jetzt = performance.now();
         if (jetzt - beginn > 7000) eintragen(1, 100); else setze(lage(jetzt));
       })();
-      return { stopp() { cancelAnimationFrame(rahmen); clearTimeout(warten); } };
+      return { stopp() { cancelAnimationFrame(rahmen); clearTimeout(warten); limite.stopp(); } };
     },
     dauer: () => 27000,
-    auswerten: ctx => nachDurchschnitt(ctx, 'daneben', 100, w => Math.round(w) + ' % daneben'),
+    auswerten: ctx => PA.leitung.einzelwertung(ctx, { besser: 'klein', wert: l => l ? l.daneben : 100, text: w => Math.round(w) + ' % daneben' }),
     testspieler(ctx, s) {
       if (!ctx.live(s.id) && ctx.vergangen > 7000) ctx.sendeFuer(s.id, { daneben: PA.zufall(5, 40), fertig: true });
     },

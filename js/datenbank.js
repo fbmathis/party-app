@@ -28,8 +28,13 @@ PA.datenbank = (function () {
     return {
       art: 'firebase', zeit, uhrStellen,
       hoere(pfad, cb, fehler) {
-        const ref = db.ref(pfad), f = ref.on('value', s => cb(s.val()), fehler);
-        return () => ref.off('value', f);
+        // Viele kleine Änderungen bündeln, damit das Handy nicht ausgebremst wird
+        let neuste = null, geplant = null;
+        const ref = db.ref(pfad), f = ref.on('value', s => {
+          neuste = s;
+          if (!geplant) geplant = setTimeout(() => { geplant = null; cb(neuste.val()); }, 12);
+        }, fehler);
+        return () => { ref.off('value', f); clearTimeout(geplant); geplant = null; };
       },
       setze: (pfad, wert) => db.ref(pfad).set(wert),
       aendere: (pfad, werte) => db.ref(pfad).update(werte),

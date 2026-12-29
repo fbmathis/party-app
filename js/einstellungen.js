@@ -2,8 +2,8 @@
 //  EINSTELLUNGEN: Hier kannst du gefahrlos Werte ändern.
 // ============================================================
 
-// Adresse deiner Firebase-Datenbank. Solange sie leer ist, läuft
-// die App im Testmodus: alles bleibt auf diesem einen Gerät.
+// Adresse deiner Firebase-Datenbank. Ist sie leer, läuft die App
+// im Testmodus: alles bleibt auf diesem einen Gerät.
 PA.DATENBANK = 'https://party-app-e0c37-default-rtdb.europe-west1.firebasedatabase.app';
 
 // Die fünf Teams
@@ -15,24 +15,27 @@ PA.TEAMS = [
   { name: 'Cüpli',    farbe: '#FF94CB' },
 ];
 
-// Punkte
-PA.STARTPUNKTE = 10;
-PA.DUELL_PUNKTE = 8;
-PA.SCHAETZ_PUNKTE = 5;         // für die beste Schätzung, dazu kommen die Wetten
-PA.GRUPPEN_PUNKTE = {          // je nachdem, wie viele Teams mitspielen
+// Punkte nach Rang, je nachdem, wie viele Teams mitspielen.
+// Bei Gleichstand werden die Punkte der betroffenen Ränge geteilt und aufgerundet.
+PA.PUNKTE = {
   2: [10, 0],
   3: [10, 5, 0],
   4: [10, 7, 4, 0],
   5: [10, 7, 5, 2, 0],
 };
-PA.EINSAETZE = [0, 1, 3, 5];   // mögliche Wetteinsätze
-PA.WETTZEIT = 30;              // Sekunden, danach geht es auch ohne Wette los
 PA.DOPPELTE_RUNDEN = 3;        // so viele Runden am Schluss zählen doppelt
 
-// Diese Spiele kommen an einem Abend mehrmals dran, wenn es mehr Runden als Spiele gibt
-PA.MEHRMALS = { gruppe: ['schaetzen'], duell: ['seilziehen', 'anagramm'] };
+// Pausen nach einem Spiel, in Sekunden
+PA.PAUSE_EIGENES = 2;          // eigenes Resultat
+PA.PAUSE_NAMEN = 5;            // Liste mit allen Namen
 
 // Einzelne Spiele
-PA.SEILZIEHEN_SEKUNDEN = 10;
-PA.TILES_PRO_TEAM = 20;
-PA.TILE_STRAFE = 1000;         // Pause nach einem Fehler, in Millisekunden
+PA.RENNEN_RUNDEN = 3;          // Rennauto: Runden auf der Strecke
+PA.RENNEN_TIPPS = 80;          // Rennauto: Tipps pro Person und Runde
+PA.TILES_FELDER = 24;          // Tile-Jagd: Felder auf dem Bildschirm
+PA.TILES_TREFFER = 30;         // Tile-Jagd: Treffer pro Team
+PA.ZAHLEN = 24;                // Zahlenjagd: Zahlen von 1 bis ...
+PA.STRAFE = 1000;              // Pause nach einem Fehler, in Millisekunden
+PA.ANAGRAMM_WOERTER = 5;       // Anagramm: Wörter pro Runde
+PA.ANAGRAMM_ZEIT = 15;         // Anagramm: Sekunden pro Wort
+PA.SCHERE_ZEIT = 5;            // Schere, Stein, Papier: Sekunden pro Wahl

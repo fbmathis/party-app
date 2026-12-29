@@ -5,7 +5,7 @@
   const STRAFE = 1000;                            // zu früh oder gar nicht gedrückt
 
   PA.spiele.ampel = {
-    name: 'Ampel', art: 'gruppe',
+    name: 'Ampel',
     regel: 'Dreimal wird es grün. Tippe dann so schnell wie möglich irgendwo auf den Bildschirm. Wer zu früh tippt, bekommt 1 Sekunde.',
 
     vorbereiten() {
@@ -29,7 +29,7 @@
         wort.textContent = text;
         flaeche.dataset.licht = 'aus';
         gezeigt = null;
-        if (zeiten.length === daten.gruen.length) { fertig = true; ctx.sende({ zeiten, fertig: true }); }
+        if (zeiten.length === daten.gruen.length) { fertig = true; wort.textContent = `Dein Schnitt: ${Math.round(PA.schnitt(zeiten))} ms`; ctx.sende({ zeiten, fertig: true }); }
       }
       function tippen(e) {
         e.preventDefault();
@@ -65,17 +65,7 @@
 
     dauer: daten => daten.gruen[2] + STRAFE + 2500,
 
-    auswerten(ctx) {
-      const werte = {};
-      ctx.teams.forEach(t => {
-        const ms = PA.schnitt(ctx.mitglieder(t).map(s => {
-          const l = ctx.live(s.id);
-          return l && l.zeiten ? PA.schnitt(l.zeiten) : STRAFE;
-        }));
-        werte[t] = { wert: ms, text: Math.round(ms) + ' ms' };
-      });
-      return { werte, besser: 'klein' };
-    },
+    auswerten: ctx => PA.leitung.einzelwertung(ctx, { besser: 'klein', wert: l => l && l.zeiten ? PA.schnitt(l.zeiten) : STRAFE, text: w => Math.round(w) + ' ms' }),
 
     testspieler(ctx, s) {
       if (!ctx.live(s.id) && ctx.vergangen > ctx.daten.gruen[2] + 500)
