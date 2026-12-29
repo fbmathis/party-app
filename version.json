@@ -1,5 +1,5 @@
 {
-  "version": "1",
+  "version": "2",
   "stil": ["css/stil.css"],
   "skripte": [
     "lib/firebase-app-compat.js",

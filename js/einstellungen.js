@@ -4,7 +4,7 @@
 
 // Adresse deiner Firebase-Datenbank. Solange sie leer ist, läuft
 // die App im Testmodus: alles bleibt auf diesem einen Gerät.
-PA.DATENBANK = '';
+PA.DATENBANK = 'https://party-app-e0c37-default-rtdb.europe-west1.firebasedatabase.app';
 
 // Die fünf Teams
 PA.TEAMS = [
