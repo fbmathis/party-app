@@ -12,7 +12,7 @@ PA.leitung = (function () {
     const raum = () => PA.app.raum;
     const ctx = {
       ich,
-      get nr() { return (L.runde(raum()) || {}).nr; },
+      get nr() { return raum().lage.probe ? raum().lage.probeNr : (L.runde(raum()) || {}).nr; },
       get teams() { return L.aktiveTeams(raum()); },
       get start() { return raum().lage.start; },
       get daten() { return raum().lage.daten || {}; },
@@ -84,6 +84,28 @@ PA.leitung = (function () {
     return true;
   }
 
+  // Testrunde: dasselbe Spiel zuerst zum Üben, die Punkte zählen nicht.
+  // Fragen und Wörter kommen aus dem Rest, damit nichts verraten wird, was später zählt.
+  function probeNummern(R) {
+    const p = L.runde(R), s = PA.spiele[p.spiel];
+    if (!s.vorrat) return null;
+    const alle = PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i)), anzahl = s.proRunde || 1;
+    const verplant = R.plan.filter(x => x.spiel === p.spiel).flatMap(x => x.nr);
+    return [...alle.filter(n => !verplant.includes(n)), ...alle.filter(n => verplant.includes(n) && !p.nr.includes(n)), ...alle.filter(n => p.nr.includes(n))].slice(0, anzahl);
+  }
+  // Schaltet vor der Runde zwischen Testrunde und richtiger Runde um
+  function probeSetzen(an) {
+    const R = PA.app.raum;
+    if (R.lage.phase !== 'intro') return;
+    aendere({ 'lage/probe': an || null, 'lage/probeNr': an ? probeNummern(R) : null });
+  }
+  // Nach einer Testrunde: dasselbe Spiel nochmals, richtig oder wieder als Test
+  function nochmals(probe) {
+    const R = PA.app.raum;
+    if (R.lage.phase !== 'resultat') return;
+    aendere({ bereit: null, lage: { phase: 'intro', runde: R.lage.runde, seit: PA.jetzt(), probe: probe || null, probeNr: probe ? probeNummern(R) : null } });
+  }
+
   function rundeStarten() {
     const R = PA.app.raum, spiel = PA.spiele[L.runde(R).spiel];
     if (R.lage.phase !== 'intro') return;
@@ -93,7 +115,7 @@ PA.leitung = (function () {
       vertreter[t] = L.wahl(R, t) || (m.find(s => s.online && !s.test) || m[0]).id;
     });
     const daten = spiel.vorbereiten(kontext(PA.app.ich()), start);
-    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
+    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, probe: R.lage.probe || null, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
   }
 
   // Punkte nach Rang. Wer gleich gut ist, teilt sich die Punkte der betroffenen Ränge.
@@ -116,10 +138,11 @@ PA.leitung = (function () {
     const plus = punkteVerteilen(reihe, p.doppelt ? 2 : 1), letzter = reihe[reihe.length - 1];
     const r = { runde: R.lage.runde, plus, reihe: reihe.map(x => ({ t: x.t, rang: x.rang, text: x.text })) };
     if (e.info) r.info = e.info;
-    if (letzter.rang > 1) r.trinkt = reihe.filter(x => x.rang === letzter.rang).map(x => x.t);
+    if (R.lage.probe) r.probe = true;
+    if (letzter.rang > 1 && !r.probe) r.trinkt = reihe.filter(x => x.rang === letzter.rang).map(x => x.t);
     if (e.personen) r.personen = e.personen.sort((a, b) => v * (a.wert - b.wert)).map(({ id, text }) => ({ name: ctx.name(id), team: R.spieler[id].team, text }));
     const punkte = {};
-    ctx.teams.forEach(t => { punkte[t] = L.punkte(R, t) + plus[t]; });
+    ctx.teams.forEach(t => { punkte[t] = L.punkte(R, t) + (r.probe ? 0 : plus[t]); });
     aendere({ resultat: r, punkte, 'lage/phase': 'resultat', 'lage/seit': PA.jetzt() });
   }
 
@@ -205,6 +228,6 @@ PA.leitung = (function () {
     return { werte, besser: 'klein' };
   }
 
-  return { kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, weiter, wartenAuf, testspieler, setze, aendere,
+  return { kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, probeSetzen, nochmals, weiter, wartenAuf, testspieler, setze, aendere,
     einzelwertung, rennenVorbei, rennwertung };
 })();

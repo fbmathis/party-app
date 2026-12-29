@@ -128,6 +128,7 @@ PA.ansichten = (function () {
         h('li', null, `«Kurz» spielt jedes der ${anzahl} Spiele einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
         h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Ihr bestimmt vorher, wer was macht.'),
+        h('li', null, 'Kennt ihr ein Spiel noch nicht? Die Spielleitung kann vor jeder Runde «Zuerst eine Testrunde» wählen. Ihr seht, wie viele Punkte es gegeben hätte, aber sie zählen nicht. Danach spielt ihr es richtig.'),
         h('li', null, 'Nach dem Spiel seht ihr zuerst euer eigenes Resultat, dann die Rangliste. Die Spielleitung tippt auf «Weiter».'))),
       abschnitt('Punkte', p('In jedem Spiel gibt es gleich viele Punkte. Bei 5 Teams:'),
         h('ul.punkteliste', null, PA.PUNKTE[5].map((n, i) => zeile(`${i + 1}. Rang`, PA.punkteText(n))),
@@ -159,7 +160,7 @@ PA.ansichten = (function () {
   }
   function rundeText(R) {
     const p = L.runde(R);
-    return h('p.runde', null, `Runde ${R.lage.runde + 1} von ${R.plan.length}` + (p.doppelt ? ', zählt doppelt!' : ''));
+    return h('p.runde', null, `Runde ${R.lage.runde + 1} von ${R.plan.length}` + (R.lage.probe ? ', Testrunde' : p.doppelt ? ', zählt doppelt!' : ''));
   }
 
   // ---------- Vor der Runde ----------
@@ -167,11 +168,12 @@ PA.ansichten = (function () {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], runde = R.lage.runde, bereit = L.bereit(R, ich.id), warten = PA.leitung.wartenAuf(R);
     const wahl = spiel.einer && ich.team != null ? L.wahl(R, ich.team) : null, waehlen = spiel.einer && ich.team != null && L.team(R, ich.team).length > 1;
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
-      h('div.mitte', null, rundeText(R), h('h1', null, spiel.name), h('p.regel', null, spiel.regel)),
+      h('div.mitte', null, rundeText(R), h('h1', null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('p.regel', null, spiel.regel)),
       h('div.fuss', null,
         waehlen && h('div.vertreter', null, h('p', null, spiel.rolle ? spiel.rolle.frage : 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
           h('button.knopf.leise', { type: 'button', 'aria-pressed': String(wahl === s.id), onclick: () => PA.leitung.setze('wahl/' + ich.team, { runde, id: s.id }) }, s.name)))),
         ich.team != null && (bereit ? h('p.ok', null, 'Du bist bereit.') : knopf('Ich bin bereit', () => PA.leitung.setze('bereit/' + ich.id, runde))),
+        R.leitung === ich.id && R.plan.length > 1 && knopf(R.lage.probe ? 'Doch ohne Testrunde' : 'Zuerst eine Testrunde', () => PA.leitung.probeSetzen(!R.lage.probe), 'leise'),
         warten.length > 0 && h('p.warten', null, 'Es fehlt noch: ' + PA.aufzaehlen(warten)),
         R.leitung === ich.id && bereit && warten.length > 0 && knopf('Trotzdem starten', PA.leitung.rundeStarten, 'leise')));
   }
@@ -180,7 +182,7 @@ PA.ansichten = (function () {
   function countdown(R, bisStart) {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], v = spiel.einer && ich.team != null ? ((R.lage.daten || {}).vertreter || {})[ich.team] : null;
     const zahl = h('p.zahl');
-    const el = h('main.countdown', { stil: farbe(ich.team ?? 0) }, h('p', null, spiel.name), zahl,
+    const el = h('main.countdown', { stil: farbe(ich.team ?? 0) }, h('p', null, spiel.name + (R.lage.probe ? ' (Testrunde)' : '')), zahl,
       v && h('p', null, spiel.rolle ? (v === ich.id ? spiel.rolle.haupt : spiel.rolle.andere) : v === ich.id ? 'Du spielst!' : (R.spieler[v] || {}).name + ' spielt, du darfst helfen'));
     const zeige = () => { zahl.textContent = Math.max(1, Math.min(3, Math.ceil(bisStart() / 1000))); };
     zeige();
@@ -193,7 +195,7 @@ PA.ansichten = (function () {
   function namen(R) {
     const r = R.resultat, ich = PA.app.ich();
     let rang = 0;
-    return h('main.namen', null, h('p', null, PA.spiele[L.runde(R).spiel].name), h('h1', null, r.info || 'Alle Resultate'),
+    return h('main.namen', null, h('p', null, PA.spiele[L.runde(R).spiel].name + (r.probe ? ' (Testrunde)' : '')), h('h1', null, r.info || 'Alle Resultate'),
       h('ol.namensliste', null, r.personen.map((x, i) => {
         if (!i || r.personen[i - 1].text !== x.text) rang = i + 1;
         return h('li' + (x.name === ich.name && x.team === ich.team ? '.ich' : ''), { stil: farbe(x.team) }, h('span', null, rang + '.'), h('b', null, x.name), h('span', null, x.text));
@@ -210,13 +212,17 @@ PA.ansichten = (function () {
     const ich = PA.app.ich(), r = R.resultat, trinkt = r.trinkt || [], beste = r.reihe.filter(x => x.rang === 1);
     return h('main.resultat', { stil: beste.length === r.reihe.length ? {} : farbe(beste[0].t) }, kopf(R),
       h('div.mitte', null,
-        h('p', null, PA.spiele[L.runde(R).spiel].name),
+        h('p', null, PA.spiele[L.runde(R).spiel].name + (r.probe ? ' (Testrunde)' : '')),
         h('h1', null, beste.length === r.reihe.length ? 'Unentschieden' : beste.length > 1 ? 'Gleichstand!' : team(beste[0].t).name + ' gewinnt!'),
         r.info && h('p.info', null, r.info),
         h('ul.werte', null, r.reihe.map(x => h('li', null, h('b', null, x.rang + '. ' + team(x.t).name), h('span', null, x.text)))),
         trinkt.length > 0 && h('p.trinkt' + (trinkt.includes(ich.team) ? '.du' : ''), null,
           (trinkt.includes(ich.team) ? 'Ihr seid dran: ' : PA.aufzaehlen(trinkt.map(t => team(t).name)) + ': ') + 'ein Schluck oder eine Aufgabe.')),
-      h('div.tafel', null, h('h2', null, 'Rangliste'), rangliste(R, r.plus || {}),
+      r.probe ? h('div.tafel', null, h('h2', null, 'Zählt nicht, hätte aber gegeben:'),
+        h('ol.rangliste', null, r.reihe.map(x => h('li', null, h('div.balken', { stil: { ...farbe(x.t), '--b': 1 } }, h('b', null, team(x.t).name), h('span', null, '+' + ((r.plus || {})[x.t] || 0)))))),
+        R.leitung === ich.id ? h('div.reihe.probe-knoepfe', null, knopf('Nochmals testen', () => PA.leitung.nochmals(true), 'leise'), knopf('Jetzt zählt es', () => PA.leitung.nochmals(false)))
+          : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.'))
+      : h('div.tafel', null, h('h2', null, 'Rangliste'), rangliste(R, r.plus || {}),
         R.leitung === ich.id ? knopf(R.lage.runde + 1 < R.plan.length ? 'Weiter' : 'Zur Siegerehrung', PA.leitung.weiter)
           : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.')));
   }
