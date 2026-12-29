@@ -38,9 +38,11 @@ PA.leitung = (function () {
       const i = Math.max(0, rest.findIndex(p => !p.some(t => letzte.includes(t))));
       reihe.push(rest.splice(i, 1)[0]);
     }
+    // Beim Ausprobieren spielt das Team der Leitung im Duell immer mit
+    const mitMir = l => l.find(p => p.includes(((R.spieler || {})[R.leitung] || {}).team)) || l[0];
     let plan = [];
     if (nurSpiel) {
-      plan = [PA.spiele[nurSpiel].art === 'duell' ? { spiel: nurSpiel, teams: PA.mischen(reihe)[0] } : { spiel: nurSpiel }];
+      plan = [PA.spiele[nurSpiel].art === 'duell' ? { spiel: nurSpiel, teams: mitMir(PA.mischen(reihe)) } : { spiel: nurSpiel }];
     } else {
       // Zuerst jedes Spiel einmal, danach die Spiele aus PA.MEHRMALS
       const auswahl = (art, n) => {
