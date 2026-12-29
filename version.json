@@ -1,5 +1,5 @@
 {
-  "version": "8",
+  "version": "9",
   "stil": [
     "css/stil.css"
   ],
@@ -20,6 +20,7 @@
     "js/spiele/einzelspiele.js",
     "js/spiele/farbenklau.js",
     "js/spiele/zuzweit.js",
+    "js/spiele/schneeball.js",
     "js/spiele/pong.js",
     "js/leitung.js",
     "js/ansichten.js",

@@ -182,10 +182,19 @@ button, input { font: inherit; color: inherit; }
 .malfeld { flex: 1; min-height: 0; display: grid; place-items: center; } .malfeld canvas { background: #fff; border-radius: 14px; aspect-ratio: 1; max-width: 100%; max-height: 100%; touch-action: none; }
 .malwahl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .malwahl button { min-height: 58px; padding: 4px; font-size: 17px; font-weight: 800; background: var(--team); color: var(--nacht); overflow-wrap: anywhere; } .malunten.gesperrt button { background: #A3202B; color: #fff; } .malunten .knopf { color: #fff; background: rgba(255, 255, 255, .16); }
 
-/* Bombe entschärfen */
-.bombe-inhalt { flex: 1; display: grid; gap: 16px; align-content: center; }
-.bombe { display: flex; gap: 6px; background: #0F1233; border-radius: 18px; padding: 14px 12px 6px; height: clamp(230px, 46vh, 380px); } .bombe button { flex: 1; background: none; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; font-size: 22px; font-weight: 800; padding: 0; } .bombe button i { width: 22px; border-radius: 11px; }
-.anleitung-liste { display: grid; gap: 7px; } .anleitung-liste li { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #0F1233; border-radius: 10px; padding: 7px 12px; } .anleitung-liste span { display: flex; gap: 7px; } .anleitung-liste i { width: 18px; height: 34px; border-radius: 6px; } .bombe + .anleitung-liste i { height: 20px; } .bombe:not(:last-child) { height: 170px; }
+/* Vier Hände, ein Stift */
+.vh { gap: 10px; justify-content: flex-start; touch-action: none; } .vh-bild { flex: 1; min-height: 0; } .vh-bild svg { width: 100%; height: 100%; display: block; }
+.vh-griff { min-height: 74px; border-radius: 14px; color: var(--nacht); font-weight: 800; font-size: 22px; display: grid; place-items: center; }
+
+/* Schneeballschlacht */
+.schneeball { gap: 8px; } .schneekopf { display: flex; justify-content: space-between; align-items: center; font-weight: 600; } .schneekopf b { font-size: 30px; line-height: 1; }
+.ball { width: 34px; height: 34px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .5); display: grid; place-items: center; } .ball i { width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+.brettspiel > .schneefeld { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; background: #DCE8F6; border-radius: 16px; touch-action: none; }
+.figur { position: absolute; left: 0; top: 0; width: 44px; margin: -27px 0 0 -22px; pointer-events: none; color: var(--nacht); } .figur svg { display: block; width: 44px; height: 50px; } .figur span { position: absolute; left: 50%; top: 49px; transform: translateX(-50%); font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.figur.ich span { background: var(--nacht); color: #fff; border-radius: 4px; padding: 2px 5px; } .figur.weiss svg { filter: brightness(1.7) saturate(.15); opacity: .65; }
+.flugball { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid #9DB4D3; z-index: 200; pointer-events: none; } .flugball.platsch { box-shadow: 14px 4px 0 -4px #fff, -13px 6px 0 -3px #fff, 3px -14px 0 -4px #fff, -5px 14px 0 -5px #fff; border-color: transparent; }
+.brettspiel > .schnee { position: fixed; inset: 0; max-width: none; margin: 0; overflow: hidden; pointer-events: none; z-index: 5; display: grid; place-items: center; } .schnee i { position: absolute; border-radius: 50%; background: #fff; box-shadow: inset -6px -8px 0 #E3ECF7; } .schnee p { position: relative; color: var(--nacht); font-weight: 800; font-size: 28px; text-align: center; background: #fff; border-radius: 14px; padding: 8px 18px; }
+.schnee.taut { animation: tauen 1.3s ease-in forwards; } @keyframes tauen { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Pong */
 .pong { flex: 1; min-height: 0; background: var(--nacht); color: #fff; display: flex; flex-direction: column; } .pong > .zeitlimite { margin: max(14px, env(safe-area-inset-top)) 18px 0; min-height: 30px; } .mit-menue .pong > .zeitlimite { margin-right: 104px; }
