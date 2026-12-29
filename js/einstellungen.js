@@ -38,4 +38,7 @@ PA.ZAHLEN = 24;                // Zahlenjagd: Zahlen von 1 bis ...
 PA.STRAFE = 1000;              // Pause nach einem Fehler, in Millisekunden
 PA.ANAGRAMM_WOERTER = 5;       // Anagramm: Wörter pro Runde
 PA.ANAGRAMM_ZEIT = 15;         // Anagramm: Sekunden pro Wort
+PA.PONG_LEBEN = 3;             // Pong: Leben pro Team
+PA.PONG_TEMPO = 0.75;          // Pong: Tempo des Balls am Anfang, grösser ist schneller
+PA.PONG_ZEIT = 90;             // Pong: Sekunden, danach zählen die Leben
 PA.SCHERE_ZEIT = 5;            // Schere, Stein, Papier: Sekunden pro Wahl

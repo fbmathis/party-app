@@ -168,6 +168,13 @@ button, input { font: inherit; color: inherit; }
 .haende { display: grid; gap: 6px; } .haende li { color: var(--nacht); border-radius: 10px; padding: 4px 14px; min-height: 50px; display: flex; justify-content: space-between; align-items: center; } .haende .raus { opacity: .4; } .hand { font-weight: 700; font-size: 18px; } .haende .hand { font-size: 24px; }
 .zeichenwahl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .zeichenwahl button { background: rgba(255, 255, 255, .16); font-weight: 700; padding: 10px 4px 12px; touch-action: manipulation; } .zeichenwahl span { display: block; font-size: 54px; line-height: 1.2; } .zeichenwahl [aria-pressed=true] { background: var(--team); color: var(--nacht); } .zeichenwahl button:disabled:not([aria-pressed=true]) { opacity: .4; }
 
+/* Pong */
+.pong { flex: 1; min-height: 0; background: var(--nacht); color: #fff; display: flex; flex-direction: column; } .pong > .zeitlimite { margin: max(14px, env(safe-area-inset-top)) 18px 0; min-height: 30px; } .mit-menue .pong > .zeitlimite { margin-right: 104px; }
+.pong-feld { flex: 1; min-height: 0; position: relative; } .pong-feld canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pong-text { position: absolute; inset: 58% 0 auto; text-align: center; font-weight: 800; font-size: 26px; pointer-events: none; text-shadow: 0 0 8px var(--nacht); }
+.pong-streifen { height: clamp(96px, 17vh, 140px); position: relative; touch-action: none; display: grid; place-items: end center; color: var(--nacht); font-weight: 700; padding-bottom: max(10px, env(safe-area-inset-bottom)); } .pong-streifen.benutzt span { visibility: hidden; } .pong-streifen.raus { opacity: .25; }
+.pong-streifen i { position: absolute; top: 14px; bottom: 34px; width: 56px; margin-left: -28px; border-radius: 14px; background: var(--nacht); }
+
 /* Namensliste */
 .namen { color: #fff; gap: 12px; justify-content: center; } .namen h1 { font-size: clamp(38px, 12vw, 56px); }
 .namensliste { display: grid; gap: 5px; } .namensliste li { color: var(--nacht); display: grid; grid-template-columns: 1.7em 1fr auto; gap: 6px; align-items: center; border-radius: 8px; padding: 6px 14px; min-height: 42px; font-variant-numeric: tabular-nums; } .namensliste .ich { box-shadow: inset 0 0 0 4px #fff; }

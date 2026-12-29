@@ -1,6 +1,6 @@
 # Neujahrs-Olympiade
 
-Party-Spiele für bis zu 5 Zweierteams, alle spielen auf dem eigenen Handy.
+Party-Spiele für bis zu 5 Zweierteams. Alle spielen gleichzeitig, jeder auf dem eigenen Handy.
 
 ## Was ist wo?
 
@@ -9,7 +9,7 @@ Party-Spiele für bis zu 5 Zweierteams, alle spielen auf dem eigenen Handy.
 | `js/einstellungen.js` | Punkte, Teamnamen, Farben, Spieldauer. Hier kannst du gefahrlos Werte ändern. |
 | `js/fragen.js` | Schätzfragen und Anagramm-Wörter, zum Ergänzen |
 | `js/spiele/` | Jedes Spiel in einer eigenen Datei |
-| `js/leitung.js` | Ablauf des Abends, Auswertung, Punkte und Wetten |
+| `js/leitung.js` | Ablauf des Abends, Auswertung und Punkte |
 | `js/ansichten.js` | Alle Bildschirme ausser den Spielen |
 | `js/app.js` | Raum eröffnen, beitreten, Bildschirm wechseln |
 | `js/datenbank.js` | Verbindung zwischen den Handys (Firebase) |
