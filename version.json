@@ -1,16 +1,23 @@
 {
-  "version": "2",
-  "stil": ["css/stil.css"],
+  "version": "3",
+  "stil": [
+    "css/stil.css"
+  ],
   "skripte": [
     "lib/firebase-app-compat.js",
     "lib/firebase-database-compat.js",
     "lib/qrcode.js",
     "js/einstellungen.js",
+    "js/fragen.js",
     "js/helfer.js",
     "js/datenbank.js",
     "js/spiele/ampel.js",
     "js/spiele/seilziehen.js",
     "js/spiele/tilejagd.js",
+    "js/spiele/zeitspiele.js",
+    "js/spiele/augenspiele.js",
+    "js/spiele/kopfspiele.js",
+    "js/spiele/echte.js",
     "js/leitung.js",
     "js/ansichten.js",
     "js/app.js"

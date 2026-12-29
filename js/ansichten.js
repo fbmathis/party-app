@@ -65,11 +65,18 @@ PA.ansichten = (function () {
       ohne.length > 0 && h('div.ohne', null, h('p', null, 'Noch ohne Team'), h('div.chips', null, ohne.map(chip))),
       leite ? h('div.fuss', null,
           h('div.reihe', null, knopf('Teams auslosen', PA.leitung.teamsAuslosen, 'leise'), alle.length < 10 && knopf('+ Testspieler', PA.leitung.testspieler, 'leise')),
-          h('div.reihe', null, knopf('Testrunde', () => starten(false), 'leise'), knopf('Ganzen Abend starten', () => starten(true))))
+          h('div.reihe', null, knopf('Spiel testen', spielWaehlen, 'leise'), knopf('Ganzen Abend starten', () => starten())))
         : h('p.warten', null, 'Wähle dein Team. ' + leitungName(R) + ' startet das Spiel.'));
   }
-  function starten(lang) {
-    if (!PA.leitung.abendStarten(lang)) PA.app.melden('Es braucht mindestens zwei Teams.');
+  function starten(nurSpiel) {
+    if (!PA.leitung.abendStarten(nurSpiel)) PA.app.melden('Es braucht mindestens zwei Teams.');
+  }
+  // Ein einzelnes Spiel ausprobieren
+  function spielWaehlen() {
+    const dlg = h('dialog.menue', { onclose: () => dlg.remove() });
+    const liste = art => Object.entries(PA.spiele).filter(([, s]) => s.art === art).map(([k, s]) => knopf(s.name, () => { dlg.close(); starten(k); }, 'leise'));
+    dlg.append(h('h2', null, 'Welches Spiel?'), h('p', null, 'Alle zusammen'), ...liste('gruppe'), h('p', null, 'Duelle'), ...liste('duell'), knopf('Schliessen', () => dlg.close()));
+    document.body.append(dlg); dlg.showModal();
   }
 
   // ---------- Kopfzeile während des Spiels ----------
@@ -142,14 +149,15 @@ PA.ansichten = (function () {
 
   function resultat(R) {
     const ich = PA.app.ich(), r = R.resultat || {}, d = L.duell(R), texte = r.texte || {}, plus = r.plus || {}, trinkt = r.trinkt || [];
-    const sieger = d ? (r.sieger >= 0 ? r.sieger : null) : r.reihe[0];
+    const sieger = r.niemand ? null : d ? (r.sieger >= 0 ? r.sieger : null) : r.reihe[0];
     const reihe = d ? (sieger == null ? d : [sieger, d.find(t => t !== sieger)]) : r.reihe;
     const wetten = d ? L.aktiveTeams(R).filter(t => !d.includes(t)).map(t => ({ t, w: L.wette(R, t) })).filter(x => x.w && x.w.einsatz) : [];
     return h('main.resultat', { stil: sieger == null ? {} : farbe(sieger) }, kopf(R),
       h('div.mitte', null,
         h('p', null, PA.spiele[L.runde(R).spiel].name),
-        h('h1', null, sieger == null ? 'Unentschieden' : team(sieger).name + ' gewinnt!'),
-        h('ul.werte', null, reihe.map(t => h('li', null, h('b', null, team(t).name), h('span', null, texte[t] || '')))),
+        h('h1', null, r.niemand ? 'Niemand gewinnt' : sieger == null ? 'Unentschieden' : team(sieger).name + ' gewinnt!'),
+        r.info && h('p.info', null, r.info),
+        reihe.some(t => texte[t]) && h('ul.werte', null, reihe.map(t => h('li', null, h('b', null, team(t).name), h('span', null, texte[t] || '')))),
         trinkt.length > 0 && h('p.trinkt' + (trinkt.includes(ich.team) ? '.du' : ''), null,
           (trinkt.includes(ich.team) ? 'Ihr seid dran: ' : PA.aufzaehlen(trinkt.map(t => team(t).name)) + ': ') + 'ein Schluck oder eine Aufgabe.'),
         wetten.length > 0 && h('p.wettinfo', null, wetten.map(({ t, w }) =>
@@ -187,5 +195,5 @@ PA.ansichten = (function () {
     dlg.showModal();
   }
 
-  return { start, lobby, intro, countdown, resultat, ende };
+  return { menue, start, lobby, intro, countdown, resultat, ende };
 })();

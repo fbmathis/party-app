@@ -7,6 +7,7 @@ Party-Spiele für bis zu 5 Zweierteams, alle spielen auf dem eigenen Handy.
 | Datei | Inhalt |
 |---|---|
 | `js/einstellungen.js` | Punkte, Teamnamen, Farben, Spieldauer. Hier kannst du gefahrlos Werte ändern. |
+| `js/fragen.js` | Schätzfragen und Anagramm-Wörter, zum Ergänzen |
 | `js/spiele/` | Jedes Spiel in einer eigenen Datei |
 | `js/leitung.js` | Ablauf des Abends, Auswertung, Punkte und Wetten |
 | `js/ansichten.js` | Alle Bildschirme ausser den Spielen |

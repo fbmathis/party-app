@@ -12,6 +12,7 @@ PA.leitung = (function () {
     const raum = () => PA.app.raum;
     return {
       ich,
+      get nr() { return (L.runde(raum()) || {}).nr; },
       get duell() { return L.duell(raum()); },
       get teams() { return L.duell(raum()) || L.aktiveTeams(raum()); },
       get start() { return raum().lage.start; },
@@ -26,13 +27,10 @@ PA.leitung = (function () {
   }
 
   // Reihenfolge des Abends: jedes Team einmal gegen jedes andere,
-  // dazwischen immer ein Spiel für alle.
-  function planen(R, lang) {
-    const teams = L.aktiveTeams(R);
-    const namen = art => Object.keys(PA.spiele).filter(k => PA.spiele[k].art === art);
-    const paare = [];
+  // dazwischen immer ein Spiel für alle. Mit nurSpiel: eine einzige Runde zum Ausprobieren.
+  function planen(R, nurSpiel) {
+    const teams = L.aktiveTeams(R), paare = [];
     teams.forEach((a, i) => teams.slice(i + 1).forEach(b => paare.push([a, b])));
-    const gruppe = namen('gruppe'), duelle = namen('duell');
     // Paare so ordnen, dass möglichst kein Team zweimal hintereinander dran ist
     const reihe = [], rest = PA.mischen(paare);
     while (rest.length) {
@@ -40,20 +38,30 @@ PA.leitung = (function () {
       const i = Math.max(0, rest.findIndex(p => !p.some(t => letzte.includes(t))));
       reihe.push(rest.splice(i, 1)[0]);
     }
-    const plan = [];
-    if (!lang) {                                  // Testrunde: jedes Spiel genau einmal
-      gruppe.forEach(s => plan.push({ spiel: s }));
-      duelle.forEach((s, i) => plan.push({ spiel: s, teams: reihe[i % reihe.length] }));
-      return plan;
+    let plan = [];
+    if (nurSpiel) {
+      plan = [PA.spiele[nurSpiel].art === 'duell' ? { spiel: nurSpiel, teams: PA.mischen(reihe)[0] } : { spiel: nurSpiel }];
+    } else {
+      // Zuerst jedes Spiel einmal, danach die Spiele aus PA.MEHRMALS
+      const auswahl = (art, n) => {
+        const alle = PA.mischen(Object.keys(PA.spiele).filter(k => PA.spiele[k].art === art));
+        const l = alle.slice(0, n);
+        for (let i = 0; l.length < n; i++) l.push(PA.MEHRMALS[art][i % PA.MEHRMALS[art].length]);
+        return PA.mischen(l);
+      };
+      const anzahl = Math.max(reihe.length, 6);
+      const g = auswahl('gruppe', anzahl), d = auswahl('duell', anzahl);
+      for (let i = 0; i < anzahl; i++) plan.push({ spiel: g[i] }, { spiel: d[i], teams: reihe[i % reihe.length] });
+      plan.slice(-PA.DOPPELTE_RUNDEN).forEach(p => { p.doppelt = true; });
     }
-    const wiederholt = (liste, n) => { let l = []; while (l.length < n) l = l.concat(PA.mischen(liste)); return l; };
-    const anzahl = Math.max(reihe.length, 4);
-    const g = wiederholt(gruppe, anzahl), d = wiederholt(duelle, anzahl);
-    for (let i = 0; i < anzahl; i++) {
-      plan.push({ spiel: g[i] });
-      plan.push({ spiel: d[i], teams: reihe[i % reihe.length] });
-    }
-    plan.slice(-PA.DOPPELTE_RUNDEN).forEach(p => { p.doppelt = true; });
+    // Fragen und Wörter verteilen, ohne Wiederholung
+    const vorrat = {};
+    plan.forEach(p => {
+      const s = PA.spiele[p.spiel];
+      if (!s.vorrat) return;
+      vorrat[p.spiel] = vorrat[p.spiel] || PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i));
+      p.nr = vorrat[p.spiel].pop();
+    });
     return plan;
   }
 
@@ -66,7 +74,7 @@ PA.leitung = (function () {
     aendere(w);
   }
 
-  function abendStarten(lang) {
+  function abendStarten(nurSpiel) {
     const R = structuredClone(PA.app.raum), w = {};
     // Wer noch kein Team hat, kommt ins kleinste
     L.spieler(R).filter(s => s.team == null).forEach(s => {
@@ -76,7 +84,7 @@ PA.leitung = (function () {
     if (L.aktiveTeams(R).length < 2) return false;
     const punkte = {};
     L.aktiveTeams(R).forEach(t => { punkte[t] = PA.STARTPUNKTE; });
-    aendere({ ...w, punkte, plan: planen(R, lang), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
+    aendere({ ...w, punkte, plan: planen(R, nurSpiel), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
       live: null, wetten: null, bereit: null, resultat: null });
     return true;
   }
@@ -92,7 +100,12 @@ PA.leitung = (function () {
     const R = PA.app.raum, p = L.runde(R), spiel = PA.spiele[p.spiel], ctx = kontext(PA.app.ich());
     const e = spiel.auswerten(ctx), mal = p.doppelt ? 2 : 1;
     const plus = {}, r = { runde: R.lage.runde, texte: {} };
-    if (p.teams) {
+    if (e.info) r.info = e.info;
+    if (e.niemand) r.niemand = true;
+    if (e.plus) {                                 // das Spiel verteilt die Punkte selbst
+      Object.entries(e.plus).forEach(([t, n]) => { plus[t] = n * mal; });
+      r.reihe = e.reihe; r.texte = e.texte; r.trinkt = e.trinkt;
+    } else if (p.teams) {
       r.sieger = e.sieger ?? -1;                  // -1 = unentschieden
       r.texte = e.texte;
       if (r.sieger >= 0) {
@@ -162,7 +175,7 @@ PA.leitung = (function () {
   function spielTakt(R) {
     const spiel = PA.spiele[L.runde(R).spiel], ctx = kontext(PA.app.ich());
     if (ctx.vergangen < 0) return;
-    L.mitspieler(R).filter(s => s.test).forEach(s => spiel.testspieler(ctx, s));
+    (spiel.zuschauerTesten ? L.spieler(R) : L.mitspieler(R)).filter(s => s.test && s.team != null).forEach(s => spiel.testspieler(ctx, s));
     const fertig = spiel.fertig ? spiel.fertig(ctx)
       : L.mitspieler(R).filter(s => s.online).every(s => (ctx.live(s.id) || {}).fertig);
     if (fertig || ctx.vergangen > spiel.dauer(ctx.daten)) auswerten();

@@ -115,6 +115,12 @@ PA.app = (function () {
       wurzel.replaceChildren(flaeche);
       const dabei = ich.team != null && (!d || d.includes(ich.team));
       laufend = dabei ? spiel.spielen(flaeche, ctx) : spiel.zuschauen ? spiel.zuschauen(flaeche, ctx) : null;
+      // Bei längeren Spielen kann die Leitung über das Menü abbrechen
+      if (spiel.menue && R.leitung === app.id) {
+        flaeche.classList.add('mit-menue');
+        flaeche.append(PA.h('button.menueknopf', { type: 'button', onclick: PA.ansichten.menue }, 'Menü'));
+      }
+      if (!laufend) flaeche.append(PA.h('p.spieltext', null, 'Du bist in keinem Team. Die anderen spielen gerade.'));
       return;
     }
     // Übrige Bildschirme nur neu bauen, wenn sich dafür etwas geändert hat

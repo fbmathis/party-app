@@ -18,6 +18,7 @@ PA.TEAMS = [
 // Punkte
 PA.STARTPUNKTE = 10;
 PA.DUELL_PUNKTE = 8;
+PA.SCHAETZ_PUNKTE = 5;         // für die beste Schätzung, dazu kommen die Wetten
 PA.GRUPPEN_PUNKTE = {          // je nachdem, wie viele Teams mitspielen
   2: [10, 0],
   3: [10, 5, 0],
@@ -27,6 +28,9 @@ PA.GRUPPEN_PUNKTE = {          // je nachdem, wie viele Teams mitspielen
 PA.EINSAETZE = [0, 1, 3, 5];   // mögliche Wetteinsätze
 PA.WETTZEIT = 30;              // Sekunden, danach geht es auch ohne Wette los
 PA.DOPPELTE_RUNDEN = 3;        // so viele Runden am Schluss zählen doppelt
+
+// Diese Spiele kommen an einem Abend mehrmals dran, wenn es mehr Runden als Spiele gibt
+PA.MEHRMALS = { gruppe: ['schaetzen'], duell: ['seilziehen', 'anagramm'] };
 
 // Einzelne Spiele
 PA.SEILZIEHEN_SEKUNDEN = 10;

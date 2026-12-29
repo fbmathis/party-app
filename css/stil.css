@@ -48,7 +48,7 @@ button, input { font: inherit; color: inherit; }
 .teamzeile { color: var(--nacht); display: flex; align-items: center; gap: 10px; padding: 0 14px 0 0; min-height: 66px; }
 .teamzeile .wahl { border: 0; background: none; text-align: left; padding: 10px 0 10px 18px; min-height: 66px; flex: 0 0 132px; cursor: pointer; }
 .wahl b { display: block; font-size: 24px; font-stretch: 80%; line-height: 1.1; } .wahl small { font-size: 14px; }
-.meins { box-shadow: inset 8px 0 0 var(--nacht); }
+.teamzeile.meins { box-shadow: inset 8px 0 0 var(--nacht); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
 .chip { background: rgba(255, 255, 255, .6); border-radius: 8px; padding: 4px 10px; font-weight: 600; font-size: 17px; display: inline-flex; align-items: center; color: var(--nacht); }
 .chip.ich { background: var(--nacht); color: #fff; } .chip.weg { opacity: .5; }
@@ -72,7 +72,8 @@ button, input { font: inherit; color: inherit; }
 
 .resultat { background: #fff; }
 .resultat .mitte { margin: 0; padding: 10px 0 16px; gap: 10px; } .resultat h1 { font-size: clamp(44px, 13.5vw, 64px); }
-.tafel .knopf, .tafel .warten { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); } .tafel .warten { background: #fff; padding: 6px 0; }
+.tafel .knopf, .tafel .warten { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); } .tafel .warten { background: #fff; padding: 6px 0; box-shadow: 0 24px 0 #fff; }
+.spiel > .menueknopf { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; background: rgba(255, 255, 255, .9); color: var(--nacht); min-height: 40px; }
 .werte li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; } .werte span { text-align: right; font-variant-numeric: tabular-nums; }
 .trinkt { font-weight: 700; } .trinkt.du { background: var(--nacht); color: #fff; padding: 12px 16px; border-radius: 12px; }
 .wettinfo { font-size: 16px; } .wettinfo span { display: block; }
@@ -115,6 +116,45 @@ button, input { font: inherit; color: inherit; }
 .offline { top: 10px; bottom: auto; }
 @media (prefers-reduced-motion: reduce) { .seil-decke, .seil-strich { transition: none; } }
 
+/* Bausteine für die weiteren Spiele */
+.riesenzahl { font-weight: 800; font-stretch: 75%; font-size: min(38vw, 200px); line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
+.riesenwort { font-weight: 800; font-stretch: 75%; font-size: clamp(44px, 15vw, 84px); line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.loesung { font-size: clamp(38px, 13vw, 72px); }
+.spieltext { font-weight: 600; font-size: 20px; text-align: center; }
+.spiel > .spieltext { margin: auto; color: #fff; padding: 20px; }
+.tippfeld { flex: 1; background: var(--nacht); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.treffer { flex: 1; position: relative; background: var(--nacht); color: #fff; overflow: hidden; }
+.treffer-ziel { position: absolute; inset: calc(50% - 9px) 0 auto; height: 18px; background: #3CCB7F; }
+.treffer-balken { position: absolute; inset: 0; will-change: transform; height: calc(100% - 10px); } .treffer-balken::before { content: ''; position: absolute; inset: 0 0 auto; height: 10px; background: #FFC42E; }
+.treffer-info { position: absolute; inset: auto 0 max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; justify-items: center; pointer-events: none; }
+.brettspiel { flex: 1; min-height: 0; background: var(--nacht); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom)); width: 100%; }
+.brettspiel > * { width: 100%; max-width: 520px; margin-inline: auto; }
+.scrollt { overflow-y: auto; justify-content: flex-start; touch-action: pan-y; } .scrollt > :last-child { margin-top: auto; }
+.brettkopf { display: flex; justify-content: space-between; font-weight: 600; } .kopfzahl { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vorbei > :not(.brettkopf) { opacity: .3; }
+.brettspiel button { border: 0; border-radius: 14px; color: inherit; cursor: pointer; }
+.brettkopf + .riesenwort { margin-block: auto; font-size: clamp(72px, 26vw, 140px); }
+.farbknoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .farbknoepfe button { height: min(17vh, 130px); }
+.farbbrett { display: grid; gap: 7px; aspect-ratio: 1; margin-block: auto; } .farbbrett button { border-radius: 9px; padding: 0; } .farbbrett.gesperrt { opacity: .25; }
+.zahlenbrett { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-block: auto; } .zahlenbrett button { aspect-ratio: .9; font-size: 34px; font-weight: 800; background: rgba(255, 255, 255, .16); padding: 0; }
+.zahlenbrett .meins { background: var(--team); color: var(--nacht); } .zahlenbrett .weg { opacity: .18; } .zahlenbrett.gesperrt button { background: #6B2A3E; color: #fff; }
+.punktfeld { position: relative; flex: 1; } .punktfeld i { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #FFC42E; }
+.ziffern { display: grid; gap: 12px; } .anzeige { font-size: 56px; font-weight: 800; font-stretch: 75%; text-align: center; line-height: 1.1; }
+.tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; } .tasten button { min-height: clamp(50px, 9vh, 68px); font-size: 28px; font-weight: 700; background: rgba(255, 255, 255, .16); } .tasten .ok-taste { background: #FFC42E; color: var(--nacht); } .ok-taste:disabled { opacity: .35; }
+.unten { display: grid; gap: 10px; }
+.frage { font-size: 26px; font-weight: 700; line-height: 1.2; text-align: center; }
+.antworten { display: grid; gap: 8px; } .antworten button { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--nacht); min-height: 58px; padding: 8px 18px; font-size: 20px; font-weight: 600; text-align: left; }
+.antworten button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--nacht), 0 0 0 8px #fff; } .antworten button:disabled:not([aria-pressed=true]) { opacity: .6; }
+.einsatz { padding-top: 12px; } .einsatz .knopf { background: rgba(255, 255, 255, .16); }
+.zahlenwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; } .zahlenwahl button { min-height: 110px; font-size: 56px; font-weight: 800; background: var(--team); color: var(--nacht); }
+.paarung { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -18px 0; width: auto !important; max-width: none !important; color: var(--nacht); } .paarung p { padding: 10px 18px; } .paarung b { font-size: 22px; margin-right: 6px; }
+.stoppuhr { font-size: 48px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
+.abstimmung { display: grid; gap: 12px; } .abstimmung .antworten button { min-height: 76px; font-size: 18px; } .abstimmung b { font-size: 26px; }
+.buchstaben { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block: auto; } .buchstaben span { background: #fff; color: var(--nacht); border-radius: 10px; font-size: 44px; font-weight: 800; width: 1.35em; text-align: center; line-height: 1.35; }
+.info { font-weight: 700; font-size: 20px; }
+.brettspiel :focus-visible { outline-color: #fff; }
+@media (max-height: 740px) { .brettspiel { gap: 12px; } .frage { font-size: 22px; } .tasten button { min-height: 50px; } .anzeige { font-size: 44px; } .abstimmung .antworten button { min-height: 60px; } .zahlenbrett button { aspect-ratio: 1; } .antworten button { min-height: 50px; } }
+
 /* Kleine Handys: alles etwas enger, damit die Knöpfe ohne Scrollen sichtbar sind */
 @media (max-height: 740px) {
   .intro.duell { font-size: 16px; } .intro.duell .mitte { padding: 10px 0 0; gap: 8px; } .intro.duell h1 { font-size: 40px; } .intro.duell .regel { font-size: 16px; line-height: 1.3; }
@@ -122,3 +162,4 @@ button, input { font: inherit; color: inherit; }
   .intro.duell .knopf { min-height: 50px; } .wette { padding-top: 8px; gap: 9px; line-height: 1.3; } .intro.duell .fuss { padding-top: 10px; } .intro.duell .warten { font-size: 14px; }
   .resultat { font-size: 16px; } .resultat h1 { font-size: 44px; } .wettinfo { font-size: 14px; } .balken { padding: 4px 12px; } .tafel { padding-top: 12px; gap: 9px; }
 }
+.mit-menue .scrollt { padding-top: max(60px, env(safe-area-inset-top)); } .mit-menue .paarung { margin-top: -60px; }
