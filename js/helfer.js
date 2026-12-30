@@ -73,13 +73,22 @@ PA.lies = {
   wahl: (R, t) => {
     const m = PA.lies.team(R, t), w = (R.wahl || {})[t];
     if (m.length === 1) return m[0].id;
+    const { spiel } = PA.lies.runde(R);
+    if (PA.spiele[spiel].auslosen && m.length) {  // die App lost aus, beim zweiten Mal am Abend wird getauscht
+      const ids = m.map(s => s.id).sort(), mal = R.plan.slice(0, R.lage.runde).filter(p => p.spiel === spiel).length;
+      return ids[([...ids.join('') + spiel].reduce((a, c) => a + c.charCodeAt(0), R.zufall || 0) + mal) % ids.length];
+    }
     return w && w.runde === R.lage.runde && m.some(s => s.id === w.id) ? w.id : null;
   },
   // Joker: Wie viele hat ein Team noch, wer hat ihn für diese Runde gedrückt, und gilt er?
   // Er gilt erst, wenn alle echten Mitglieder des Teams gedrückt haben.
   joker: (R, t) => (R.joker || {})[t] || 0,
   jokerGedrueckt: (R, id) => (R.jokerwahl || {})[id] === R.lage.runde,
+  // Reichen die restlichen Runden gerade noch für alle Joker, werden sie automatisch gesetzt
+  jokerFrei: (R, t) => R.plan.length - R.lage.runde - PA.lies.joker(R, t),   // so viele Runden kann das Team noch warten
+  jokerAuto: (R, t) => !R.lage.probe && PA.lies.joker(R, t) > 0 && PA.lies.jokerFrei(R, t) <= 0,
   jokerGilt: (R, t) => {
+    if (PA.lies.jokerAuto(R, t)) return true;
     const m = PA.lies.team(R, t).filter(s => !s.test);
     return !R.lage.probe && PA.lies.joker(R, t) > 0 && m.length > 0 && m.every(s => PA.lies.jokerGedrueckt(R, s.id));
   },

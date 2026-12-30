@@ -248,3 +248,22 @@ button, input { font: inherit; color: inherit; }
 .joker-ansage { background: var(--nacht); color: #fff; border-radius: 12px; padding: 10px 18px; margin-top: 16px; }
 .plus small { display: block; font-size: 11px; line-height: 1; } .plus { line-height: 1.05; } .balken b { white-space: nowrap; }
 @media (max-height: 740px) { .intro .fuss .reihe .knopf { font-size: 16px; line-height: 1.15; } .intro .fuss .knopf small { font-size: 12.5px; } }
+
+/* Ausgeloste Rolle und automatischer Joker */
+.rolle-fest { font-weight: 800; font-size: 20px; text-align: center; background: #fff; border-radius: 12px; padding: 9px 12px; }
+.joker-fest { background: #fff; border-radius: 14px; box-shadow: inset 0 0 0 3px var(--nacht); padding: 7px 10px; text-align: center; font-weight: 700; line-height: 1.15; } .joker-fest small { display: block; font-size: 13px; font-weight: 600; }
+
+/* Kommandozentrale */
+.kommando { gap: 12px; justify-content: flex-start; } .rufkarte { background: #fff; color: var(--nacht); border-radius: 16px; padding: 12px 14px 16px; display: grid; gap: 6px; } .ruf { font-size: clamp(34px, 11.5vw, 54px); overflow-wrap: normal; } .hoeren { color: #FFC42E; }
+.pult { flex: 1; min-height: 0; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / 1fr 1fr; gap: 9px; } .pult button { background: var(--team); color: var(--nacht); font-weight: 800; font-size: 17px; line-height: 1.1; padding: 4px; touch-action: none; } .pult.gesperrt button { background: #A3202B; color: #fff; }
+
+/* Balanceakt */
+.bal { gap: 8px; justify-content: flex-start; touch-action: none; } .bal-bild { flex: 1; min-height: 0; } .bal-bild svg { width: 100%; height: 100%; display: block; } .leise { font-size: 16px; opacity: .8; }
+
+/* Turmbau */
+.turm { gap: 8px; justify-content: flex-start; } .turm-feld { flex: 1; min-height: 0; position: relative; background: #2A2F63; border-radius: 14px; overflow: hidden; } .turm-feld canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .gross { font-size: 26px; font-weight: 800; border-radius: 12px; padding: 10px; } .gross.dran { background: #fff; color: var(--nacht); }
+
+/* Muster nachbauen */
+.muster { gap: 12px; justify-content: flex-start; } .muster-inhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; } .muster-ziel, .muster-bau { display: grid; gap: 8px; justify-items: center; }
+.raster { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 7px; width: min(100%, 44vh, 330px); aspect-ratio: 1; } .raster > * { border-radius: 9px; background: rgba(255, 255, 255, .14); border: 0; padding: 0; } .muster-ziel .raster { width: min(100%, 37vh, 330px); } .klein .raster { width: min(46%, 19vh); gap: 4px; } .klein .raster > * { border-radius: 5px; } .klein .spieltext { font-size: 16px; }
+.farbtoepfe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; } .farbtoepfe button { height: 60px; border-radius: 14px; touch-action: none; } .farbtoepfe [aria-pressed=true] { box-shadow: 0 0 0 4px var(--nacht), 0 0 0 8px #fff; } .farbtoepfe .radierer { background: rgba(255, 255, 255, .16); font-weight: 700; font-size: 16px; }

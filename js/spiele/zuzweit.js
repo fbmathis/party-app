@@ -11,6 +11,7 @@
   // Allein (oder mit Testspieler) sieht man beide Seiten, sonst wäre es nicht spielbar
   const allein = (ctx, t) => echte(ctx, t).length === 1;
   const jetzt = () => Math.round(PA.jetzt());
+  PA.zuzweit = { echte, haupt, allein };          // auch für zusammen.js
 
   // ==================== Blindes Labyrinth ====================
   const B = 7, H = 9, LAB_ZEIT = 90;
@@ -262,8 +263,8 @@
   const vZiel = (ctx, t) => { const l = ctx.live(haupt(ctx, t)); return l && l.fertig ? l.zeit : null; };
 
   PA.spiele.vierhaende = {
-    name: 'Vier Hände, ein Stift', einer: true, linie,
-    rolle: { frage: 'Wer steuert links und rechts?', haupt: 'Du steuerst links und rechts', andere: 'Du steuerst hoch und runter' },
+    name: 'Vier Hände, ein Stift', einer: true, auslosen: true, linie,
+    rolle: { haupt: 'Du steuerst links und rechts', andere: 'Du steuerst hoch und runter' },
     regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
     vorbereiten() {
       const j = v => Math.round(v + PA.zufall(-5, 5)), spiegel = Math.random() < 0.5;

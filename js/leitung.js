@@ -102,8 +102,9 @@ PA.leitung = (function () {
     if (L.aktiveTeams(R).length < 2) return false;
     const punkte = {};
     L.aktiveTeams(R).forEach(t => { punkte[t] = 0; });
-    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel, gewaehlt(R)), lage: { phase: nurSpiel ? 'intro' : 'taufe', runde: 0, seit: PA.jetzt() },
-      joker: nurSpiel ? null : Object.fromEntries(L.aktiveTeams(R).map(t => [t, PA.JOKER])),
+    const plan = planen(durchgaenge, nurSpiel, gewaehlt(R)), joker = Math.min(PA.JOKER, Math.floor(plan.length / 3));
+    aendere({ ...w, punkte, plan, zufall: Math.floor(Math.random() * 1000), lage: { phase: nurSpiel ? 'intro' : 'taufe', runde: 0, seit: PA.jetzt() },
+      joker: nurSpiel ? null : Object.fromEntries(L.aktiveTeams(R).map(t => [t, joker])),
       live: null, wahl: null, bereit: null, resultat: null, jokerwahl: null, passt: null });
     return true;
   }

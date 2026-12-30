@@ -127,13 +127,14 @@ PA.ansichten = (function () {
         h('li', null, 'Die Spielleitung teilt die Teams ein oder lost sie aus. Danach gebt ihr eurem Team einen Namen. Beide schreiben im selben Feld, und beide müssen ihn bestätigen.'),
         h('li', null, `Es gibt ${anzahl} Spiele, die Spielleitung wählt aus, welche dabei sind. «Kurz» spielt jedes einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
-        h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Ihr bestimmt vorher, wer was macht.'),
+        h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Meistens bestimmt ihr vorher, wer was macht, manchmal lost die App es aus.'),
         h('li', null, 'Kennt ihr ein Spiel noch nicht? Die Spielleitung kann vor jeder Runde «Zuerst eine Testrunde» wählen. Ihr seht, wie viele Punkte es gegeben hätte, aber sie zählen nicht. Danach spielt ihr es richtig.'),
         h('li', null, 'Nach dem Spiel seht ihr zuerst euer eigenes Resultat, dann die Rangliste. Die Spielleitung tippt auf «Weiter».'))),
       abschnitt('Punkte', p('In jedem Spiel gibt es gleich viele Punkte. Bei 5 Teams:'),
         h('ul.punkteliste', null, PA.PUNKTE[5].map((n, i) => zeile(`${i + 1}. Rang`, PA.punkteText(n)))),
         p('Spielen alle für sich, zählt der Durchschnitt von euch beiden. Sind zwei Teams gleich gut, teilen sie sich die Punkte ihrer Ränge, aufgerundet.')),
-      abschnitt('Joker', p(`Jedes Team hat ${PA.JOKER} Joker für den ganzen Abend. Glaubt ihr, dass euch das nächste Spiel liegt, tippt vor dem Start beide auf «Doppelt zählen». Dann zählen eure Punkte in dieser Runde doppelt. Drückt nur einer, passiert nichts, und ihr behaltet den Joker.`),
+      abschnitt('Joker', p(`Jedes Team hat ${PA.JOKER} Joker für den ganzen Abend, bei weniger als ${PA.JOKER * 3} Runden entsprechend weniger. Glaubt ihr, dass euch das nächste Spiel liegt, tippt vor dem Start beide auf «Doppelt zählen». Dann zählen eure Punkte in dieser Runde doppelt. Drückt nur einer, passiert nichts, und ihr behaltet den Joker.`),
+        p('Habt ihr sie vergessen, setzt die App sie automatisch, sobald nur noch so viele Runden wie Joker übrig sind.'),
         p('Die anderen sehen erst im Countdown, wer einen Joker gesetzt hat. In Testrunden gibt es keinen.')),
       abschnitt('Trinken', p('Nach jedem Spiel trinkt das letzte Team. Das erste Team bestimmt, welches Team auch noch trinken muss.'),
         p('Mit Joker geht es um mehr: Werdet ihr Erste, bestimmt ihr zwei Teams. Werdet ihr Letzte, trinkt ihr doppelt.'), p('In Testrunden trinkt niemand. Es muss kein Alkohol sein.')),
@@ -229,19 +230,22 @@ PA.ansichten = (function () {
   function jokerKnopf(R, ich) {
     const t = ich.team, n = t == null ? 0 : L.joker(R, t);
     if (!n || R.lage.probe) return null;
+    if (L.jokerAuto(R, t)) return h('p.joker-fest', null, 'Ihr spielt doppelt!', h('small', null, 'Joker automatisch gesetzt'));
+    const letzte = L.jokerFrei(R, t) === 1;       // ab der nächsten Runde setzt die App sie selbst
     const meiner = L.jokerGedrueckt(R, ich.id), andere = L.team(R, t).filter(s => s.id !== ich.id && !s.test), wollen = andere.filter(s => L.jokerGedrueckt(R, s.id)), gilt = L.jokerGilt(R, t);
     const [gross, klein] = gilt ? ['Ihr spielt doppelt!', 'Antippen: doch nicht'] : meiner ? ['Doppelt?', PA.aufzaehlen(andere.filter(s => !wollen.includes(s)).map(s => s.name)) + ' muss auch drücken']
-      : wollen.length ? [wollen[0].name + ' will verdoppeln', 'Antippen: einverstanden'] : ['Doppelt zählen', n === 1 ? 'letzter Joker' : 'noch ' + n + ' Joker'];
+      : wollen.length ? [wollen[0].name + ' will verdoppeln', 'Antippen: einverstanden'] : ['Doppelt zählen', letzte ? 'sonst ab nächster Runde automatisch' : n === 1 ? 'letzter Joker' : 'noch ' + n + ' Joker'];
     return h('button.knopf.leise.joker' + (gilt ? '.gilt' : wollen.length || meiner ? '.halb' : ''), { type: 'button', 'aria-pressed': String(meiner),
       onclick: () => PA.leitung.setze('jokerwahl/' + ich.id, meiner ? null : R.lage.runde) }, gross, h('small', null, klein));
   }
 
   function intro(R) {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], runde = R.lage.runde, bereit = L.bereit(R, ich.id), warten = PA.leitung.wartenAuf(R);
-    const wahl = spiel.einer && ich.team != null ? L.wahl(R, ich.team) : null, waehlen = spiel.einer && ich.team != null && L.team(R, ich.team).length > 1;
+    const wahl = spiel.einer && ich.team != null ? L.wahl(R, ich.team) : null, ausgelost = spiel.auslosen && wahl, waehlen = spiel.einer && !spiel.auslosen && ich.team != null && L.team(R, ich.team).length > 1;
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
       h('div.mitte', null, rundeText(R), h('h1' + (Math.max(...spiel.name.split(' ').map(w => w.length)) > 14 ? '.lang' : ''), null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('div.regelblock', null, vorschau(L.runde(R).spiel), h('p.regel', null, spiel.regel))),
       h('div.fuss', null,
+        ausgelost && h('p.rolle-fest', null, L.team(R, ich.team).filter(s => !s.test).length === 1 ? 'Du spielst beide Rollen' : wahl === ich.id ? spiel.rolle.haupt : spiel.rolle.andere),
         waehlen && h('div.vertreter', null, h('p', null, spiel.rolle ? spiel.rolle.frage : 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
           h('button.knopf.leise', { type: 'button', 'aria-pressed': String(wahl === s.id), onclick: () => PA.leitung.setze('wahl/' + ich.team, { runde, id: s.id }) }, s.name)))),
         ich.team != null && (bereit ? h('p.ok', null, 'Du bist bereit.') : knopf('Ich bin bereit', () => PA.leitung.setze('bereit/' + ich.id, runde))),
