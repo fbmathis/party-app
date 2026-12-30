@@ -37,7 +37,7 @@ PA.app = (function () {
     const code = Array.from({ length: 4 }, () => 'ABCDEFGHKLMNPRSTUWXYZ'[Math.floor(Math.random() * 21)]).join('');
     app.code = code;
     await mitZeitlimit(PA.datenbank.setze('raeume/' + code, {
-      leitung: app.id, lage: { phase: 'lobby', runde: -1 }, erstellt: PA.jetzt(),
+      leitung: app.id, chef: app.id, lage: { phase: 'lobby', runde: -1 }, erstellt: PA.jetzt(),
       spieler: { [app.id]: { name, online: true, seit: PA.jetzt() } },
     }));
     betreten(code, name);
@@ -100,6 +100,15 @@ PA.app = (function () {
     const R = app.raum;
     if (!R) { zeigeNeu('start', () => PA.ansichten.start(param.get('raum')), erzwingen); return; }
     const { phase, runde, start } = R.lage;
+    // Beim Eintippen des Teamnamens nur auffrischen, sonst ginge die Tastatur zu
+    if (phase === 'taufe') {
+      const k = 'taufe|' + R.lage.seit + '|' + app.ich().team;
+      if (k === schluessel) { laufend.neu(); return; }
+      aufraeumen(); schluessel = k;
+      laufend = PA.ansichten.taufe();
+      wurzel.replaceChildren(laufend.el); scrollTo(0, 0);
+      return;
+    }
     if (phase === 'spiel') {
       const teil = PA.jetzt() < start ? 'countdown' : 'spiel';
       const k = [phase, runde, start, teil].join('|');
@@ -178,6 +187,8 @@ PA.app = (function () {
   setInterval(() => {
     const R = app.raum;
     if (!R) return;
+    // Wer den Raum eröffnet hat, bekommt die Leitung zurück, sobald er wieder da ist
+    if (R.chef === app.id && R.leitung !== app.id && app.ich().online) { ohneLeitung = 0; PA.leitung.setze('leitung', app.id); return; }
     const chef = (R.spieler || {})[R.leitung];
     if (chef && chef.online) { ohneLeitung = 0; return; }
     const erster = L.spieler(R).find(s => s.online && !s.test);

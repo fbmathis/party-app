@@ -6,14 +6,16 @@
 // im Testmodus: alles bleibt auf diesem einen Gerät.
 PA.DATENBANK = 'https://party-app-e0c37-default-rtdb.europe-west1.firebasedatabase.app';
 
-// Die fünf Teams
+// Die fünf Teams. Die Namen geben die Teams am Abend selbst ein,
+// bis dahin heissen sie Team 1 bis Team 5.
 PA.TEAMS = [
-  { name: 'Fondue',   farbe: '#FFC42E' },
-  { name: 'Cervelat', farbe: '#FF6A5E' },
-  { name: 'Capuns',   farbe: '#3CCB7F' },
-  { name: 'Enzian',   farbe: '#6AA5FF' },
-  { name: 'Cüpli',    farbe: '#FF94CB' },
+  { farbe: '#FFC42E' },
+  { farbe: '#FF6A5E' },
+  { farbe: '#3CCB7F' },
+  { farbe: '#6AA5FF' },
+  { farbe: '#FF94CB' },
 ];
+PA.NAME_LAENGE = 14;           // so lang darf ein Teamname höchstens sein
 
 // Punkte nach Rang, je nachdem, wie viele Teams mitspielen.
 // Bei Gleichstand werden die Punkte der betroffenen Ränge geteilt und aufgerundet.
@@ -23,10 +25,11 @@ PA.PUNKTE = {
   4: [10, 7, 4, 0],
   5: [10, 7, 5, 2, 0],
 };
-PA.DOPPELTE_RUNDEN = 3;        // so viele Runden am Schluss zählen doppelt
+PA.JOKER = 3;                  // so oft kann ein Team pro Abend seine Punkte verdoppeln
 
 // Pausen nach einem Spiel, in Sekunden
 PA.PAUSE_EIGENES = 2;          // eigenes Resultat
+PA.VORSTELLUNG = 7;            // Vorstellung der Teams vor dem ersten Spiel
 PA.PAUSE_NAMEN = 5;            // Liste mit allen Namen
 
 // Einzelne Spiele

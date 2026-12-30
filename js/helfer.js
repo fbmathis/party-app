@@ -52,6 +52,12 @@ PA.zeitlimite = function (sekunden, ende) {
   return { el, stopp: () => clearInterval(uhr) };
 };
 
+// Teamname: im Warteraum die Nummer, danach der selbst gewählte Name
+PA.TEAMS.forEach((t, i) => Object.defineProperty(t, 'name', { get() {
+  const R = PA.app && PA.app.raum, n = R && R.lage && R.lage.phase !== 'lobby' && (R.teamnamen || {})[i];
+  return (n && n.trim()) || 'Team ' + (i + 1);
+} }));
+
 // Alles, was sich aus den Raumdaten ablesen lässt
 PA.lies = {
   spieler: R => Object.entries(R.spieler || {}).map(([id, s]) => ({ id, ...s }))
@@ -69,5 +75,19 @@ PA.lies = {
     if (m.length === 1) return m[0].id;
     return w && w.runde === R.lage.runde && m.some(s => s.id === w.id) ? w.id : null;
   },
+  // Joker: Wie viele hat ein Team noch, wer hat ihn für diese Runde gedrückt, und gilt er?
+  // Er gilt erst, wenn alle echten Mitglieder des Teams gedrückt haben.
+  joker: (R, t) => (R.joker || {})[t] || 0,
+  jokerGedrueckt: (R, id) => (R.jokerwahl || {})[id] === R.lage.runde,
+  jokerGilt: (R, t) => {
+    const m = PA.lies.team(R, t).filter(s => !s.test);
+    return !R.lage.probe && PA.lies.joker(R, t) > 0 && m.length > 0 && m.every(s => PA.lies.jokerGedrueckt(R, s.id));
+  },
+  // Teamname: Ist er gültig, und haben ihn alle echten Mitglieder bestätigt?
+  nameFrei: (R, t) => {
+    const n = i => ((R.teamnamen || {})[i] || '').trim().toLowerCase(), aktiv = PA.lies.aktiveTeams(R);
+    return aktiv.every(i => i === t || (n(i) || 'team ' + (i + 1)) !== n(t));
+  },
+  passt: (R, id, t) => { const n = (R.teamnamen || {})[t]; return !!(n && n.trim()) && (R.passt || {})[id] === n; },
   rangliste: R => PA.lies.aktiveTeams(R).map(t => ({ t, p: PA.lies.punkte(R, t) })).sort((a, b) => b.p - a.p),
 };

@@ -131,20 +131,22 @@
   // ==================== Blitzmaler ====================
   const RUNDEN = 20;
   const rater = (ctx, t) => (ctx.mitglieder(t).find(s => s.id !== haupt(ctx, t)) || { id: haupt(ctx, t) }).id;
-  const treffer = (ctx, t) => (ctx.live(allein(ctx, t) && !ctx.live(rater(ctx, t)) ? haupt(ctx, t) : rater(ctx, t)) || {}).n || 0;
-  const wortNr = (ctx, t) => Math.min(RUNDEN - 1, treffer(ctx, t) + ((ctx.live(haupt(ctx, t)) || {}).weg || 0));
+  // n = Punkte (falsch geraten zieht einen ab), g = Anzahl erratene Begriffe, die bestimmt das nächste Wort
+  const ratestand = (ctx, t) => ctx.live(allein(ctx, t) && !ctx.live(rater(ctx, t)) ? haupt(ctx, t) : rater(ctx, t)) || {};
+  const treffer = (ctx, t) => ratestand(ctx, t).n || 0;
+  const wortNr = (ctx, t) => Math.min(RUNDEN - 1, (ratestand(ctx, t).g || 0) + ((ctx.live(haupt(ctx, t)) || {}).weg || 0));
   const striche = (ctx, t) => Object.values(((ctx.live(haupt(ctx, t)) || {}).s || {})['w' + wortNr(ctx, t)] || {}).filter(Boolean);
 
   PA.spiele.blitzmaler = {
     name: 'Blitzmaler', einer: true, bilder: 2,
     rolle: { frage: 'Wer zeichnet?', haupt: 'Du zeichnest', andere: 'Du rätst' },
-    regel: `Eine Person zeichnet mit dem Finger, ohne Buchstaben und ohne zu reden. Die andere sieht die Zeichnung live und wählt aus vier Begriffen den richtigen. Falsch geraten kostet 2 Sekunden. Wer in ${PA.BLITZMALER_ZEIT} Sekunden am meisten schafft, gewinnt.`,
+    regel: `Eine Person zeichnet mit dem Finger, ohne Buchstaben und ohne zu reden. Die andere sieht die Zeichnung live und wählt aus vier Begriffen den richtigen. Richtig gibt einen Punkt, falsch zieht einen ab und kostet 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
     vorbereiten: () => ({ woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 4) })) }),
     spielen(el, ctx) {
       const t = ctx.ich.team, malt = haupt(ctx, t) === ctx.ich.id, raet = !malt && rater(ctx, t) === ctx.ich.id, solo = malt && ctx.mitglieder(t).length === 1;
       const schluss = ctx.start + PA.BLITZMALER_ZEIT * 1000, limite = PA.zeitlimite(PA.BLITZMALER_ZEIT, () => schluss);
-      const zahl = h('b'), wort = h('p.riesenwort.malwort'), leinwand = h('canvas', { width: 600, height: 600 }), unten = h('div.malunten');
-      const flaeche = h('div.brettspiel.malen', { stil: { '--team': PA.TEAMS[t].farbe } }, limite.el, h('p.malkopf', null, zahl, ' geschafft'), malt ? wort : null, h('div.malfeld', null, leinwand), unten);
+      const zahl = h('b'), punktwort = h('span'), wort = h('p.riesenwort.malwort'), leinwand = h('canvas', { width: 600, height: 600 }), unten = h('div.malunten');
+      const flaeche = h('div.brettspiel.malen', { stil: { '--team': PA.TEAMS[t].farbe } }, limite.el, h('p.malkopf', null, zahl, punktwort), malt ? wort : null, h('div.malfeld', null, leinwand), unten);
       el.append(flaeche);
       const g = leinwand.getContext('2d');
       let nr = -1, eigene = [], strich = null, gesendet = 0, gesperrt = false, sperre, vorbei = false;
@@ -165,7 +167,7 @@
         PA.leitung.setze(`live/${ctx.ich.id}/s/w${nr}/z${k}`, eigene[k].map(p => p.join(',')).join(' ')); gesendet = 0;
       };
       if (malt) {
-        ctx.sende({ weg: (ctx.live(ctx.ich.id) || {}).weg || 0, n: (ctx.live(ctx.ich.id) || {}).n || 0 });
+        ctx.sende({ weg: (ctx.live(ctx.ich.id) || {}).weg || 0, n: (ctx.live(ctx.ich.id) || {}).n || 0, g: (ctx.live(ctx.ich.id) || {}).g || 0 });
         const punkt = e => { const r = leinwand.getBoundingClientRect(), f = (v, a, b) => Math.max(0, Math.min(200, Math.round((v - a) / b * 200))); return [f(e.clientX, r.left, r.width), f(e.clientY, r.top, r.height)]; };
         leinwand.addEventListener('pointerdown', e => { e.preventDefault(); if (vorbei || strich !== null) return; leinwand.setPointerCapture(e.pointerId); strich = e.pointerId; eigene.push([punkt(e)]); gesendet = 1; male(); });
         leinwand.addEventListener('pointermove', e => {
@@ -183,19 +185,20 @@
         const w = ctx.daten.woerter[nr], ich = ctx.live(ctx.ich.id) || {};
         if (solo && eigene.reduce((a, s) => a + s.length, 0) < 12) return;            // allein: zuerst wirklich zeichnen
         if (b === w.wahl[w.z]) {
-          if (malt) { PA.leitung.aendere({ [`live/${ctx.ich.id}/n`]: (ich.n || 0) + 1, [`live/${ctx.ich.id}/zeit`]: jetzt() }); }
-          else ctx.sende({ n: (ich.n || 0) + 1, zeit: jetzt() });
+          if (malt) { PA.leitung.aendere({ [`live/${ctx.ich.id}/n`]: (ich.n || 0) + 1, [`live/${ctx.ich.id}/g`]: (ich.g || 0) + 1, [`live/${ctx.ich.id}/zeit`]: jetzt() }); }
+          else ctx.sende({ n: (ich.n || 0) + 1, g: (ich.g || 0) + 1, zeit: jetzt() });
         } else {
+          if (ich.n) PA.leitung.setze(`live/${ctx.ich.id}/n`, ich.n - 1);          // nie unter 0
           gesperrt = true; unten.classList.add('gesperrt');
           sperre = setTimeout(() => { gesperrt = false; unten.classList.remove('gesperrt'); }, 2000);
         }
       }
       function neu() {
         const i = wortNr(ctx, t), n = treffer(ctx, t);
-        zahl.textContent = n;
+        zahl.textContent = n; punktwort.textContent = n === 1 ? ' Punkt' : ' Punkte';
         if (!vorbei && PA.jetzt() > schluss) {
           vorbei = true;
-          flaeche.replaceChildren(h('p.riesenzahl', null, String(n)), h('p.spieltext', null, n === 1 ? 'Begriff geschafft' : 'Begriffe geschafft'));
+          flaeche.replaceChildren(h('p.riesenzahl', null, String(n)), h('p.spieltext', null, n === 1 ? 'Punkt' : 'Punkte'));
         }
         if (vorbei) return;
         if (i !== nr) {
@@ -217,7 +220,7 @@
       const werte = {};
       ctx.teams.forEach(t => {
         const n = treffer(ctx, t), z = Math.max(...ctx.mitglieder(t).map(s => (ctx.live(s.id) || {}).zeit || 0));
-        werte[t] = { wert: n ? n * 1e6 - (z - ctx.start) : 0, text: n === 1 ? '1 Begriff' : n + ' Begriffe' };   // bei Gleichstand das schnellere Team
+        werte[t] = { wert: n ? n * 1e6 - (z - ctx.start) : 0, text: PA.punkteText(n) };   // bei Gleichstand das schnellere Team
       });
       return { werte, besser: 'gross' };
     },
@@ -225,7 +228,7 @@
       const t = s.team, l = ctx.live(s.id) || { zeit: ctx.start }, seit = jetzt() - l.zeit;
       if (rater(ctx, t) !== s.id || ctx.vergangen > PA.BLITZMALER_ZEIT * 1000) return;
       // Mit einem Menschen am Stift errät der Testspieler das Wort, sobald etwas gezeichnet ist
-      if (echte(ctx, t).length ? seit > 3500 && striche(ctx, t).join(' ').length > 60 : seit > PA.zufall(5000, 30000)) ctx.sendeFuer(s.id, { n: (l.n || 0) + 1, zeit: jetzt() });
+      if (echte(ctx, t).length ? seit > 3500 && striche(ctx, t).join(' ').length > 60 : seit > PA.zufall(5000, 30000)) ctx.sendeFuer(s.id, { n: (l.n || 0) + 1, g: (l.g || 0) + 1, zeit: jetzt() });
     },
   };
 

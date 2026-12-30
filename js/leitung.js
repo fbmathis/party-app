@@ -1,6 +1,6 @@
 // LEITUNG: Ein Handy führt durch den Abend (normalerweise das, das den Raum
 // eröffnet hat). Es startet Runden, wertet aus und verteilt die Punkte.
-// Alles steht in der Datenbank, darum kann jederzeit ein anderes Handy übernehmen.
+// Alles steht in der Datenbank, darum kann ein anderes Handy einspringen, wenn es ausfällt.
 
 PA.leitung = (function () {
   const L = PA.lies;
@@ -44,7 +44,6 @@ PA.leitung = (function () {
         if (plan.length && l[0] === plan[plan.length - 1].spiel) l.push(l.shift());
         plan.push(...l.map(spiel => ({ spiel })));
       }
-      doppeltSetzen(plan, 0);
     }
     return nummernVerteilen(plan);
   }
@@ -66,12 +65,6 @@ PA.leitung = (function () {
     return plan;
   }
 
-  // Die letzten Runden zählen doppelt, bei kurzen Abenden höchstens ein Drittel aller Runden
-  function doppeltSetzen(plan, ab) {
-    const n = Math.min(PA.DOPPELTE_RUNDEN, Math.floor(plan.length / 3));
-    plan.forEach((p, i) => { if (i >= ab) { if (i >= plan.length - n) p.doppelt = true; else delete p.doppelt; } });
-  }
-
   // Welche Spiele sind dabei? Gespeichert wird nur, was die Leitung abgewählt hat.
   const gewaehlt = R => Object.keys(PA.spiele).filter(k => !(R.ohne || {})[k]);
   // Auswahl speichern. Läuft der Abend schon, werden die kommenden Runden angepasst.
@@ -85,7 +78,6 @@ PA.leitung = (function () {
       // Neu dazugewählte Spiele, die an diesem Abend noch gar nicht vorkommen, hinten anfügen
       const neu = spiele.filter(k => (R.ohne || {})[k] && !plan.some(p => p.spiel === k));
       plan.push(...PA.mischen(neu).map(spiel => ({ spiel })));
-      doppeltSetzen(plan, ab);
       w.plan = nummernVerteilen(plan);
     }
     aendere(w);
@@ -110,9 +102,28 @@ PA.leitung = (function () {
     if (L.aktiveTeams(R).length < 2) return false;
     const punkte = {};
     L.aktiveTeams(R).forEach(t => { punkte[t] = 0; });
-    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel, gewaehlt(R)), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
-      live: null, wahl: null, bereit: null, resultat: null });
+    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel, gewaehlt(R)), lage: { phase: nurSpiel ? 'intro' : 'taufe', runde: 0, seit: PA.jetzt() },
+      joker: nurSpiel ? null : Object.fromEntries(L.aktiveTeams(R).map(t => [t, PA.JOKER])),
+      live: null, wahl: null, bereit: null, resultat: null, jokerwahl: null, passt: null });
     return true;
+  }
+
+  // Teamnamen: Auf wen warten wir noch?
+  function namenFehlen(R) {
+    return L.aktiveTeams(R).flatMap(t => L.team(R, t).filter(s => s.online && !s.test && !(L.passt(R, s.id, t) && L.nameFrei(R, t))).map(s => s.name));
+  }
+  // Namen aufräumen und die Teams vorstellen. Doppelte und leere heissen weiterhin Team 1 bis 5.
+  function vorstellen() {
+    const R = PA.app.raum, namen = {}, da = new Set();
+    if (R.lage.phase !== 'taufe') return;
+    L.aktiveTeams(R).forEach(t => {
+      const n = ((R.teamnamen || {})[t] || '').trim().slice(0, PA.NAME_LAENGE);
+      if (n && L.nameFrei(R, t) || n && !da.has(n.toLowerCase())) { namen[t] = n; da.add(n.toLowerCase()); }
+    });
+    aendere({ teamnamen: namen, lage: { phase: 'vorstellung', runde: 0, seit: PA.jetzt() } });
+  }
+  function ersteRunde() {
+    if (PA.app.raum.lage.phase === 'vorstellung') aendere({ lage: { phase: 'intro', runde: 0, seit: PA.jetzt() } });
   }
 
   // Testrunde: dasselbe Spiel zuerst zum Üben, die Punkte zählen nicht.
@@ -128,13 +139,13 @@ PA.leitung = (function () {
   function probeSetzen(an) {
     const R = PA.app.raum;
     if (R.lage.phase !== 'intro') return;
-    aendere({ 'lage/probe': an || null, 'lage/probeNr': an ? probeNummern(R) : null });
+    aendere({ jokerwahl: null, 'lage/probe': an || null, 'lage/probeNr': an ? probeNummern(R) : null });
   }
   // Nach einer Testrunde: dasselbe Spiel nochmals, richtig oder wieder als Test
   function nochmals(probe) {
     const R = PA.app.raum;
     if (R.lage.phase !== 'resultat') return;
-    aendere({ bereit: null, lage: { phase: 'intro', runde: R.lage.runde, seit: PA.jetzt(), probe: probe || null, probeNr: probe ? probeNummern(R) : null } });
+    aendere({ bereit: null, jokerwahl: null, lage: { phase: 'intro', runde: R.lage.runde, seit: PA.jetzt(), probe: probe || null, probeNr: probe ? probeNummern(R) : null } });
   }
 
   function rundeStarten() {
@@ -146,16 +157,17 @@ PA.leitung = (function () {
       vertreter[t] = L.wahl(R, t) || (m.find(s => s.online && !s.test) || m[0]).id;
     });
     const daten = spiel.vorbereiten(kontext(PA.app.ich()), start);
-    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, probe: R.lage.probe || null, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
+    const joker = L.aktiveTeams(R).filter(t => L.jokerGilt(R, t));
+    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, probe: R.lage.probe || null, joker, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
   }
 
   // Punkte nach Rang. Wer gleich gut ist, teilt sich die Punkte der betroffenen Ränge.
-  function punkteVerteilen(reihe, mal) {
+  function punkteVerteilen(reihe) {
     const tabelle = PA.PUNKTE[reihe.length], plus = {};
     for (let i = 0; i < reihe.length;) {
       let j = i;
       while (j < reihe.length && reihe[j].wert === reihe[i].wert) j++;
-      const punkte = Math.ceil(PA.schnitt(tabelle.slice(i, j))) * mal;
+      const punkte = Math.ceil(PA.schnitt(tabelle.slice(i, j)));
       for (let k = i; k < j; k++) { plus[reihe[k].t] = punkte; reihe[k].rang = i + 1; }
       i = j;
     }
@@ -163,18 +175,21 @@ PA.leitung = (function () {
   }
 
   function auswerten() {
-    const R = PA.app.raum, p = L.runde(R), ctx = kontext(PA.app.ich());
+    const R = PA.app.raum, p = L.runde(R), ctx = kontext(PA.app.ich()), joker = R.lage.joker || [];
     const e = PA.spiele[p.spiel].auswerten(ctx), v = e.besser === 'klein' ? 1 : -1;
     const reihe = ctx.teams.map(t => ({ t, ...e.werte[t] })).sort((a, b) => v * (a.wert - b.wert));
-    const plus = punkteVerteilen(reihe, p.doppelt ? 2 : 1), letzter = reihe[reihe.length - 1];
-    const r = { runde: R.lage.runde, plus, reihe: reihe.map(x => ({ t: x.t, rang: x.rang, text: x.text })) };
+    const plus = punkteVerteilen(reihe), letzter = reihe[reihe.length - 1];
+    joker.forEach(t => { if (plus[t]) plus[t] *= 2; });   // der Joker verdoppelt nur die eigenen Punkte
+    const r = { runde: R.lage.runde, joker, plus, reihe: reihe.map(x => ({ t: x.t, rang: x.rang, text: x.text })) };
     if (e.info) r.info = e.info;
     if (R.lage.probe) r.probe = true;
     if (letzter.rang > 1 && !r.probe) r.trinkt = reihe.filter(x => x.rang === letzter.rang).map(x => x.t);
     if (e.personen) r.personen = e.personen.sort((a, b) => v * (a.wert - b.wert)).map(({ id, text }) => ({ name: ctx.name(id), team: R.spieler[id].team, text }));
     const punkte = {};
     ctx.teams.forEach(t => { punkte[t] = L.punkte(R, t) + (r.probe ? 0 : plus[t]); });
-    aendere({ resultat: r, punkte, 'lage/phase': 'resultat', 'lage/seit': PA.jetzt() });
+    // Verbraucht ist ein Joker erst hier, nach Abbruch oder Überspringen bleibt er erhalten
+    const uebrig = Object.fromEntries(joker.map(t => ['joker/' + t, Math.max(0, L.joker(R, t) - 1)]));
+    aendere({ ...uebrig, resultat: r, punkte, 'lage/phase': 'resultat', 'lage/seit': PA.jetzt() });
   }
 
   function weiter() {
@@ -186,6 +201,8 @@ PA.leitung = (function () {
   function takt() {
     const R = PA.app.raum;
     if (!R || !R.lage || R.leitung !== PA.app.id) return;
+    if (R.lage.phase === 'taufe' && PA.jetzt() - R.lage.seit > 1500 && !namenFehlen(R).length) vorstellen();
+    if (R.lage.phase === 'vorstellung' && PA.jetzt() - R.lage.seit > PA.VORSTELLUNG * 1000) ersteRunde();
     if (R.lage.phase === 'intro') introTakt(R);
     if (R.lage.phase === 'spiel') spielTakt(R);
   }
@@ -259,6 +276,6 @@ PA.leitung = (function () {
     return { werte, besser: 'klein' };
   }
 
-  return { gewaehlt, auswahlSetzen, kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, probeSetzen, nochmals, weiter, wartenAuf, testspieler, setze, aendere,
+  return { namenFehlen, vorstellen, ersteRunde, gewaehlt, auswahlSetzen, kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, probeSetzen, nochmals, weiter, wartenAuf, testspieler, setze, aendere,
     einzelwertung, rennenVorbei, rennwertung };
 })();
