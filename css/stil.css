@@ -68,7 +68,10 @@ button, input { font: inherit; color: inherit; }
 .tafel .knopf, .tafel .warten { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); } .tafel .warten { background: #fff; padding: 6px 0; box-shadow: 0 24px 0 #fff; }
 .spiel > .menueknopf { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; background: rgba(255, 255, 255, .9); color: var(--nacht); min-height: 40px; }
 .werte li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; } .werte span { text-align: right; font-variant-numeric: tabular-nums; }
-.trinkt { font-weight: 700; } .trinkt.du { background: var(--nacht); color: #fff; padding: 12px 16px; border-radius: 12px; }
+.trinken { display: grid; gap: 6px; font-weight: 700; } .trinken p { background: var(--leise); padding: 8px 14px; border-radius: 10px; } .trinken .du { background: var(--nacht); color: #fff; }
+.rangliste li { position: relative; } .plus { transition: opacity .3s; }
+.auswahl .auswahl-zahl { font-weight: 700; } .auswahl .reihe { width: 100%; } .auswahl-liste { width: 100%; display: grid; text-align: left; } .auswahl-liste label { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--leise); font-weight: 600; cursor: pointer; } .auswahl-liste input { width: 26px; height: 26px; accent-color: var(--nacht); flex: none; }
+.auswahl-fuss { position: sticky; bottom: -22px; background: #fff; padding: 10px 0 22px; margin-bottom: -22px; }
 .tafel { background: #fff; margin: auto -18px calc(-1 * max(18px, env(safe-area-inset-bottom))); padding: 18px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .rangliste { display: grid; gap: 5px; }
 .rangliste li { display: flex; align-items: center; gap: 10px; }
@@ -216,7 +219,7 @@ button, input { font: inherit; color: inherit; }
 
 /* Kleine Handys: alles etwas enger, damit die Knöpfe ohne Scrollen sichtbar sind */
 @media (max-height: 740px) {
-  .resultat { font-size: 16px; } .resultat h1 { font-size: 44px; } .balken { padding: 4px 12px; } .tafel { padding-top: 12px; gap: 9px; }
+  .resultat { font-size: 16px; } .resultat h1 { font-size: 44px; } .balken { padding: 4px 12px; } .trinken { gap: 4px; } .trinken p { padding: 5px 12px; font-size: 15px; } .tafel { padding-top: 12px; gap: 9px; }
 }
 .mit-menue .scrollt { padding-top: max(60px, env(safe-area-inset-top)); }
 .intro h1.lang { font-size: min(12.4vw, 60px); }
@@ -224,4 +227,9 @@ button, input { font: inherit; color: inherit; }
   .intro h1 { font-size: 44px; } .intro .regel { font-size: 16px; line-height: 1.33; } .intro .mitte { gap: 7px; }
   .intro .fuss { gap: 7px; } .intro .fuss .knopf { min-height: 46px; padding-block: 6px; font-size: 17px; } .vertreter { gap: 5px; font-size: 16px; } .intro .warten { font-size: 14px; }
   .vorschau img { width: 96px; } .vorschau img:not(:only-child) { width: 72px; }
+}
+.rangliste { isolation: isolate; }
+@media (max-height: 740px) {
+  .rang-titel { display: none; } .resultat h1 { font-size: 38px; } .resultat .mitte { gap: 5px; padding: 0 0 10px; } .resultat .werte li { padding: 0; line-height: 1.45; }
+  .tafel .knopf { min-height: 50px; } .rangliste { gap: 4px; }
 }

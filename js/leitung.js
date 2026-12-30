@@ -35,30 +35,60 @@ PA.leitung = (function () {
 
   // Reihenfolge des Abends: jedes Spiel so oft wie gewünscht, nie zweimal hintereinander.
   // Mit nurSpiel: eine einzige Runde zum Ausprobieren.
-  function planen(durchgaenge, nurSpiel) {
+  function planen(durchgaenge, nurSpiel, spiele) {
     let plan = [];
     if (nurSpiel) plan = [{ spiel: nurSpiel }];
     else {
       for (let i = 0; i < durchgaenge; i++) {
-        let l = PA.mischen(Object.keys(PA.spiele));
+        let l = PA.mischen(spiele);
         if (plan.length && l[0] === plan[plan.length - 1].spiel) l.push(l.shift());
         plan.push(...l.map(spiel => ({ spiel })));
       }
-      plan.slice(-PA.DOPPELTE_RUNDEN).forEach(p => { p.doppelt = true; });
+      doppeltSetzen(plan, 0);
     }
-    // Fragen und Wörter verteilen. Wiederholt wird erst, wenn alle dran waren.
-    const vorrat = {};
+    return nummernVerteilen(plan);
+  }
+
+  // Fragen und Wörter verteilen. Wiederholt wird erst, wenn alle dran waren.
+  function nummernVerteilen(plan) {
+    const vorrat = {}, voll = (spiel, s) => PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i));
     plan.forEach(p => {
       const s = PA.spiele[p.spiel];
-      if (!s.vorrat) return;
-      const anzahl = s.proRunde || 1;
+      if (!s.vorrat || p.nr) return;
+      const vergeben = plan.filter(x => x.spiel === p.spiel).flatMap(x => x.nr || []);
+      if (!vorrat[p.spiel]) vorrat[p.spiel] = voll(p.spiel, s).filter(n => !vergeben.includes(n));
       p.nr = [];
-      while (p.nr.length < anzahl) {
-        if (!(vorrat[p.spiel] || []).length) vorrat[p.spiel] = PA.mischen(Array.from({ length: s.vorrat() }, (_, i) => i));
+      while (p.nr.length < (s.proRunde || 1)) {
+        if (!vorrat[p.spiel].length) vorrat[p.spiel] = voll(p.spiel, s);
         p.nr.push(vorrat[p.spiel].pop());
       }
     });
     return plan;
+  }
+
+  // Die letzten Runden zählen doppelt, bei kurzen Abenden höchstens ein Drittel aller Runden
+  function doppeltSetzen(plan, ab) {
+    const n = Math.min(PA.DOPPELTE_RUNDEN, Math.floor(plan.length / 3));
+    plan.forEach((p, i) => { if (i >= ab) { if (i >= plan.length - n) p.doppelt = true; else delete p.doppelt; } });
+  }
+
+  // Welche Spiele sind dabei? Gespeichert wird nur, was die Leitung abgewählt hat.
+  const gewaehlt = R => Object.keys(PA.spiele).filter(k => !(R.ohne || {})[k]);
+  // Auswahl speichern. Läuft der Abend schon, werden die kommenden Runden angepasst.
+  function auswahlSetzen(spiele) {
+    const R = PA.app.raum, ohne = {}, w = {};
+    Object.keys(PA.spiele).forEach(k => { if (!spiele.includes(k)) ohne[k] = true; });
+    w.ohne = ohne;
+    const laeuft = R.plan && !['lobby', 'ende'].includes(R.lage.phase);
+    if (laeuft && R.plan.length > 1) {
+      const ab = R.lage.runde + 1, alt = structuredClone(R.plan), plan = [...alt.slice(0, ab), ...alt.slice(ab).filter(p => spiele.includes(p.spiel))];
+      // Neu dazugewählte Spiele, die an diesem Abend noch gar nicht vorkommen, hinten anfügen
+      const neu = spiele.filter(k => (R.ohne || {})[k] && !plan.some(p => p.spiel === k));
+      plan.push(...PA.mischen(neu).map(spiel => ({ spiel })));
+      doppeltSetzen(plan, ab);
+      w.plan = nummernVerteilen(plan);
+    }
+    aendere(w);
   }
 
   function teamsAuslosen() {
@@ -80,7 +110,7 @@ PA.leitung = (function () {
     if (L.aktiveTeams(R).length < 2) return false;
     const punkte = {};
     L.aktiveTeams(R).forEach(t => { punkte[t] = 0; });
-    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
+    aendere({ ...w, punkte, plan: planen(durchgaenge, nurSpiel, gewaehlt(R)), lage: { phase: 'intro', runde: 0, seit: PA.jetzt() },
       live: null, wahl: null, bereit: null, resultat: null });
     return true;
   }
@@ -229,6 +259,6 @@ PA.leitung = (function () {
     return { werte, besser: 'klein' };
   }
 
-  return { kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, probeSetzen, nochmals, weiter, wartenAuf, testspieler, setze, aendere,
+  return { gewaehlt, auswahlSetzen, kontext, takt, planen, teamsAuslosen, abendStarten, rundeStarten, probeSetzen, nochmals, weiter, wartenAuf, testspieler, setze, aendere,
     einzelwertung, rennenVorbei, rennwertung };
 })();

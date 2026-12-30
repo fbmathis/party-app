@@ -69,9 +69,9 @@ PA.ansichten = (function () {
         h('div.chips', null, L.team(R, i).map(chip))))),
       leite ? h('div.fuss', null,
           h('div.reihe', null, knopf('Teams auslosen', PA.leitung.teamsAuslosen, 'leise'), alle.length < 10 && knopf('+ Testspieler', PA.leitung.testspieler, 'leise')),
-          knopf('Ein Spiel testen', spielWaehlen, 'leise'),
+          h('div.reihe', null, knopf('Ein Spiel testen', spielWaehlen, 'leise'), knopf('Spiele auswählen', spieleAuswaehlen, 'leise')),
           h('div.reihe', null, [['Kurz', 1], ['Lang', 2]].map(([wort, n]) => h('button.knopf.start-knopf', { type: 'button', onclick: () => starten(n) },
-            wort + ' starten', h('small', null, Object.keys(PA.spiele).length * n + ' Runden')))))
+            wort + ' starten', h('small', null, PA.leitung.gewaehlt(R).length * n + ' Runden')))))
         : h('p.warten', null, 'Wähle dein Team. ' + leitungName(R) + ' startet das Spiel.'),
       knopf('So funktioniert es', anleitung, 'leise'));
   }
@@ -126,7 +126,7 @@ PA.ansichten = (function () {
       abschnitt('Der Ablauf', h('ol.schritte', null,
         h('li', null, 'Eine Person eröffnet einen Raum und ist die Spielleitung. Alle anderen scannen den QR-Code oder geben den Raum-Code ein.'),
         h('li', null, 'Die Teams werden ausgelost, von der Spielleitung eingeteilt oder selbst gewählt.'),
-        h('li', null, `«Kurz» spielt jedes der ${anzahl} Spiele einmal, «Lang» jedes zweimal.`),
+        h('li', null, `Es gibt ${anzahl} Spiele, die Spielleitung wählt aus, welche dabei sind. «Kurz» spielt jedes einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
         h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Ihr bestimmt vorher, wer was macht.'),
         h('li', null, 'Kennt ihr ein Spiel noch nicht? Die Spielleitung kann vor jeder Runde «Zuerst eine Testrunde» wählen. Ihr seht, wie viele Punkte es gegeben hätte, aber sie zählen nicht. Danach spielt ihr es richtig.'),
@@ -135,7 +135,7 @@ PA.ansichten = (function () {
         h('ul.punkteliste', null, PA.PUNKTE[5].map((n, i) => zeile(`${i + 1}. Rang`, PA.punkteText(n))),
           zeile(`Die letzten ${PA.DOPPELTE_RUNDEN} Runden`, 'zählen doppelt')),
         p('Spielen alle für sich, zählt der Durchschnitt von euch beiden. Sind zwei Teams gleich gut, teilen sie sich die Punkte ihrer Ränge, aufgerundet.')),
-      abschnitt('Trinken', p('Das letzte Team jeder Runde nimmt einen Schluck oder macht eine Aufgabe, die die anderen bestimmen. Alkohol ist nie Pflicht.')),
+      abschnitt('Trinken', p('Nach jedem Spiel trinkt das letzte Team. Das erste Team bestimmt, welches Team auch noch trinken muss. In Testrunden trinkt niemand. Es muss kein Alkohol sein.')),
       abschnitt('Für die Spielleitung', p('Dein Handy führt durch den Abend. Ziehe im Warteraum die Namen in die Teams oder lose sie aus. Im Menü kannst du eine Runde überspringen oder das Spiel abbrechen. Fällt dein Handy aus, übernimmt automatisch ein anderes.')),
       abschnitt('Alle Spiele', Object.entries(PA.spiele).map(([id, s]) => h('details', null, h('summary', null, s.name), h('div.regelblock', null, vorschau(id), p(s.regel))))),
       h('div.dialogfuss', null, zu()));
@@ -144,6 +144,19 @@ PA.ansichten = (function () {
 
   function starten(durchgaenge, nurSpiel) {
     if (!PA.leitung.abendStarten(durchgaenge, nurSpiel)) PA.app.melden('Es braucht mindestens zwei Teams.');
+  }
+  // Die Leitung bestimmt, welche Spiele drankommen
+  function spieleAuswaehlen() {
+    const R = PA.app.raum, laeuft = !['lobby', 'ende'].includes(R.lage.phase), dabei = new Set(PA.leitung.gewaehlt(R)), alle = Object.keys(PA.spiele);
+    const dlg = h('dialog.menue.auswahl', { onclose: () => dlg.remove() });
+    const zahl = h('p.auswahl-zahl'), fertig = knopf('Speichern', () => { PA.leitung.auswahlSetzen(alle.filter(k => dabei.has(k))); dlg.close(); });
+    const haken = alle.map(k => ({ k, el: h('input', { type: 'checkbox', onchange: e => { e.target.checked ? dabei.add(k) : dabei.delete(k); zeige(); } }) }));
+    const zeige = () => { haken.forEach(x => { x.el.checked = dabei.has(x.k); }); zahl.textContent = `${dabei.size} von ${alle.length} Spielen sind dabei`; fertig.disabled = !dabei.size; };
+    dlg.append(h('h2', null, 'Spiele auswählen'), laeuft && h('p', null, 'Gilt ab der nächsten Runde.') || '', zahl,
+      h('div.reihe', null, knopf('Alle', () => { alle.forEach(k => dabei.add(k)); zeige(); }, 'leise'), knopf('Keine', () => { dabei.clear(); zeige(); }, 'leise')),
+      h('div.auswahl-liste', null, haken.map(x => h('label', null, x.el, h('span', null, PA.spiele[x.k].name)))),
+      h('div.reihe.auswahl-fuss', null, knopf('Abbrechen', () => dlg.close(), 'leise'), fertig));
+    zeige(); document.body.append(dlg); dlg.showModal(); dlg.scrollTop = 0;
   }
   // Ein einzelnes Spiel ausprobieren
   function spielWaehlen() {
@@ -222,21 +235,64 @@ PA.ansichten = (function () {
       plus && plus[t] ? h('span.plus', null, '+' + plus[t]) : null)));
   }
 
+  // Wer trinkt? Das letzte Team, und das erste bestimmt noch ein weiteres.
+  function trinken(r, ich) {
+    const letzte = r.trinkt || [], erste = r.reihe.filter(x => x.rang === 1).map(x => x.t);
+    if (!letzte.length) return null;
+    const namen = l => PA.aufzaehlen(l.map(t => team(t).name)), zeile = (du, text) => h('p' + (du ? '.du' : ''), null, text);
+    return h('div.trinken', null,
+      zeile(letzte.includes(ich.team), letzte.includes(ich.team) ? (letzte.length > 1 ? namen(letzte) + ' trinken, also auch ihr!' : 'Ihr seid Letzte und müsst trinken!') : namen(letzte) + (letzte.length > 1 ? ' müssen trinken.' : ' muss trinken.')),
+      // Gibt es ausser den Ersten und den Letzten niemanden mehr, fällt das weg
+      erste.length + letzte.length < r.reihe.length && zeile(erste.includes(ich.team), erste.length > 1 ? namen(erste) + ' bestimmen, wer noch trinkt.'
+        : erste.includes(ich.team) ? 'Ihr bestimmt, wer auch noch trinkt!' : namen(erste) + ' bestimmt, wer auch noch trinkt.'));
+  }
+
+  // Rangliste, die vom alten zum neuen Stand wächst. Die Reihenfolge ergibt sich dabei laufend
+  // aus den gezeigten Punkten, die Teams überholen sich also sichtbar.
+  let wachstum = { runde: null, beginn: 0 };      // merkt sich den Beginn, falls der Bildschirm neu gebaut wird
+  function wachsend(R, plus) {
+    const l = L.rangliste(R), max = Math.max(1, ...l.map(x => x.p)), WARTEN = 900, DAUER = 1800;
+    if (wachstum.runde !== R.lage.seit) wachstum = { runde: R.lage.seit, beginn: performance.now() };
+    const { beginn } = wachstum, ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const zeilen = l.map(({ t, p }, i) => {
+      const zahl = h('span', null, String(p - (plus[t] || 0))), mehr = h('span.plus', null, plus[t] ? '+' + plus[t] : ''), balken = h('div.balken', { stil: farbe(t) }, h('b', null, team(t).name), zahl);
+      return { i, neu: p, alt: p - (plus[t] || 0), zahl, mehr, balken, el: h('li', null, balken, mehr), y: null };
+    });
+    const liste = h('ol.rangliste', null, zeilen.map(z => z.el));
+    function bild() {
+      const zeit = ruhig ? Infinity : performance.now() - beginn, a = Math.max(0, Math.min(1, (zeit - WARTEN) / DAUER)), weich = a * a * (3 - 2 * a);
+      zeilen.forEach(z => { z.jetzt = z.alt + (z.neu - z.alt) * weich; });
+      const reihe = [...zeilen].sort((x, y) => y.jetzt - x.jetzt || x.i - y.i), hoehe = zeilen.length > 1 ? zeilen[1].el.offsetTop - zeilen[0].el.offsetTop : 0;
+      let ruht = a === 1;
+      zeilen.forEach(z => {
+        const soll = reihe.indexOf(z) - z.i;
+        z.y = z.y == null || ruhig ? soll : z.y + (soll - z.y) * 0.16;
+        if (Math.abs(soll - z.y) > 0.01) ruht = false; else z.y = soll;
+        z.el.style.transform = z.y ? `translateY(${z.y * hoehe}px)` : '';
+        z.el.style.zIndex = soll < z.y ? 2 : 1;   // wer aufsteigt, fährt vorne durch
+        z.balken.style.setProperty('--b', 0.42 + 0.58 * z.jetzt / max);
+        z.zahl.textContent = Math.round(z.jetzt);
+        z.mehr.style.opacity = zeit > WARTEN / 2 ? 1 : 0;
+      });
+      if (!ruht && (liste.isConnected || zeit < 200)) requestAnimationFrame(bild);
+    }
+    requestAnimationFrame(bild);
+    return liste;
+  }
+
   function resultat(R) {
-    const ich = PA.app.ich(), r = R.resultat, trinkt = r.trinkt || [], beste = r.reihe.filter(x => x.rang === 1);
+    const ich = PA.app.ich(), r = R.resultat, beste = r.reihe.filter(x => x.rang === 1);
     return h('main.resultat', { stil: beste.length === r.reihe.length ? {} : farbe(beste[0].t) }, kopf(R),
       h('div.mitte', null,
         h('p', null, PA.spiele[L.runde(R).spiel].name + (r.probe ? ' (Testrunde)' : '')),
         h('h1', null, beste.length === r.reihe.length ? 'Unentschieden' : beste.length > 1 ? 'Gleichstand!' : team(beste[0].t).name + ' gewinnt!'),
         r.info && h('p.info', null, r.info),
-        h('ul.werte', null, r.reihe.map(x => h('li', null, h('b', null, x.rang + '. ' + team(x.t).name), h('span', null, x.text)))),
-        trinkt.length > 0 && h('p.trinkt' + (trinkt.includes(ich.team) ? '.du' : ''), null,
-          (trinkt.includes(ich.team) ? 'Ihr seid dran: ' : PA.aufzaehlen(trinkt.map(t => team(t).name)) + ': ') + 'ein Schluck oder eine Aufgabe.')),
+        h('ul.werte', null, r.reihe.map(x => h('li', null, h('b', null, x.rang + '. ' + team(x.t).name), h('span', null, x.text))))),
       r.probe ? h('div.tafel', null, h('h2', null, 'Zählt nicht, hätte aber gegeben:'),
         h('ol.rangliste', null, r.reihe.map(x => h('li', null, h('div.balken', { stil: { ...farbe(x.t), '--b': 1 } }, h('b', null, team(x.t).name), h('span', null, '+' + ((r.plus || {})[x.t] || 0)))))),
         R.leitung === ich.id ? h('div.reihe.probe-knoepfe', null, knopf('Nochmals testen', () => PA.leitung.nochmals(true), 'leise'), knopf('Jetzt zählt es', () => PA.leitung.nochmals(false)))
           : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.'))
-      : h('div.tafel', null, h('h2', null, 'Rangliste'), rangliste(R, r.plus || {}),
+      : h('div.tafel', null, trinken(r, ich), h('h2.rang-titel', null, 'Rangliste'), wachsend(R, r.plus || {}),
         R.leitung === ich.id ? knopf(R.lage.runde + 1 < R.plan.length ? 'Weiter' : 'Zur Siegerehrung', PA.leitung.weiter)
           : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.')));
   }
@@ -261,6 +317,7 @@ PA.ansichten = (function () {
       h('p.code', null, PA.app.code), qr(PA.app.link()),
       h('p', null, leite ? 'Du leitest das Spiel.' : leitungName(R) + ' leitet das Spiel.'),
       !leite ? knopf('Leitung übernehmen', tun(() => PA.leitung.setze('leitung', PA.app.id)), 'leise') : '',
+      leite && R.lage.phase !== 'ende' && R.plan.length > 1 ? knopf('Spiele auswählen', tun(spieleAuswaehlen), 'leise') : '',
       leite && R.lage.phase !== 'ende' ? sicher('Runde überspringen', PA.leitung.weiter) : '',
       leite ? sicher('Spiel abbrechen', () => PA.leitung.setze('lage', { phase: 'lobby', runde: -1 })) : '',
       knopf('So funktioniert es', tun(anleitung), 'leise'),
