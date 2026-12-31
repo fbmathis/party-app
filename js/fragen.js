@@ -6,7 +6,7 @@
 // SCHALTER: Solange hier false steht, kommen nur die ersten 3 Schätzfragen vor.
 // Für die Party auf true stellen: Dann kommen alle anderen dran, und die vom
 // Testen (die ihr schon kennt) fallen weg.
-PA.PARTY_BEREIT = false;
+PA.PARTY_BEREIT = true;
 
 // Schätzfragen: frage, antwort (ganze Zahl), einheit (darf leer sein: '')
 PA.SCHAETZFRAGEN = [
