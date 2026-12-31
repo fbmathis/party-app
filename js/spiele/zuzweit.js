@@ -65,7 +65,7 @@
     name: 'Blindes Labyrinth', bilder: 2,
     rolle: { haupt: ['Du steuerst blind', 'Du hast nur die Pfeile. {p} sagt dir, wohin du gehen musst.'],
       andere: ['Du sagst den Weg an', 'Du siehst das Labyrinth. Führe {p} mit Worten ins Ziel.'] },
-    regel: 'Eine Person hat nur die Pfeile und sieht kein Labyrinth. Die andere sieht alles und sagt den Weg an. Wer in eine Wand läuft, muss kurz warten. Nicht aufs andere Handy schauen!',
+    regel: 'Eine Person hat nur die Pfeile und sieht kein Labyrinth. Die andere sieht alles und sagt den Weg an. Wer in eine Wand läuft, muss kurz warten. Nicht aufs andere Handy schauen! Wer zuerst im Ziel ist, gewinnt.',
     vorbereiten(ctx) {
       const m = labyrinth(), l = {};
       const arten = PA.mischen([[0, 0], [1, 0], [0, 1], [1, 1]]);
@@ -144,8 +144,8 @@
   PA.spiele.blitzmaler = {
     name: 'Blitzmaler', bilder: 2,
     rolle: { testspielerHilft: true, haupt: ['Du zeichnest', 'Zeichne den Begriff für {p}.'],
-      andere: ['Du rätst', 'Schau, was {p} zeichnet, und tippe auf den richtigen Begriff.'] },
-    regel: `Eine Person zeichnet, ohne zu reden. Die andere sieht es live und wählt aus sechs Begriffen. Richtig gibt einen Punkt. Falsch zieht einen ab und sperrt euch beide 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
+      andere: ['Du rätst', 'Tippe auf das, was {p} zeichnet.'] },
+    regel: `Eine Person zeichnet, ohne zu reden. Die andere sieht es live und wählt aus sechs Begriffen. Richtig gibt einen Punkt, dann kommt das nächste Wort. Falsch zieht einen ab und sperrt euch beide 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden führt, gewinnt.`,
     wichtig: 'Keine Buchstaben, keine Wörter!',
     vorbereiten: ctx => ({ folge: Object.fromEntries(ctx.teams.map(t => [t, PA.mischen(Array.from({ length: RUNDEN }, (_, i) => i))])), woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 6) })) }),
     spielen(el, ctx) {
@@ -309,7 +309,7 @@
     name: 'Vier Hände, ein Stift', linie,
     rolle: { haupt: ['Du steuerst links und rechts', 'Schieb den Finger seitwärts. {p} steuert hoch und runter.'],
       andere: ['Du steuerst hoch und runter', 'Schieb den Finger hoch und runter. {p} steuert links und rechts.'] },
-    regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel, sie ist jedes Mal anders. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
+    regel: 'Ihr steuert zusammen einen Stift und seht beide dieselbe Strecke. Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen! Wer zuerst im Ziel ist, gewinnt.',
     vorbereiten: () => ({ punkte: strecke() }),
     spielen(el, ctx) {
       const t = ctx.ich.team, Z = linie(ctx.daten.punkte), A = haupt(ctx, t), B = (ctx.mitglieder(t).find(s => s.id !== A) || {}).id;

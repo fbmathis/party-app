@@ -8,7 +8,7 @@
 
   PA.spiele.farbenklau = {
     name: 'Farbenklau',
-    regel: `Alle Teams spielen auf demselben Feld. Tippe ein Kästchen an, dann wird es eure Farbe. Ihr könnt auch den anderen Kästchen klauen. Nach ${PA.FARBENKLAU_ZEIT} Sekunden gewinnt das Team mit den meisten.`,
+    regel: `Alle Teams spielen auf demselben Feld, ihr tippt beide gleichzeitig. Tippst du ein Kästchen an, bekommt es eure Farbe. Das geht auch bei Kästchen, die schon den anderen gehören. Nach ${PA.FARBENKLAU_ZEIT} Sekunden gewinnt das Team mit den meisten.`,
     vorbereiten: () => ({}),
     spielen(el, ctx) {
       const wir = ctx.ich.team, limite = PA.zeitlimite(PA.FARBENKLAU_ZEIT, () => ctx.start + dauer());

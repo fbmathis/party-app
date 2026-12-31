@@ -44,7 +44,7 @@
   }
   PA.spiele.farbenfalle = {
     name: 'Farbenfalle',
-    regel: `In jedem Wort versteckt sich eine Farbe: Rot, Gelb, Grün oder Weiss. Tippe auf die richtige. Achtung, die Schriftfarbe will dich täuschen! Du hast ${FZ} Sekunden, ein Fehler kostet einen Treffer.`,
+    regel: `In jedem Wort versteckt sich eine Farbe: Rot, Gelb, Grün oder Weiss. Tippe auf diese Farbe, dann kommt das nächste Wort. Achtung, die Schriftfarbe will dich täuschen! Schaffe in ${FZ} Sekunden so viele wie möglich, ein Fehler kostet einen Treffer. Euer Durchschnitt zählt.`,
     beispiel: () => h('div.beispiel', null, h('span', null, 'Beispiel:'), h('b', null, aufgedeckt('Karotte', 'Rot')), h('span', null, 'Tippe auf Rot'), h('i')),
     vorbereiten() {
       const namen = FARBEN.map(f => f[0]), leicht = PA.mischen(namen).map(n => [PA.mischen(PA.FARBWOERTER[n][0])[0], n]);
@@ -85,7 +85,7 @@
   // ---------- Finde den Anderen ----------
   PA.spiele.andere = {
     name: 'Finde den Anderen',
-    regel: 'Ein Feld hat einen etwas anderen Farbton. Finde es und tippe es an. Es wird immer schwieriger. Du hast 15 Sekunden, daneben tippen kostet 1 Sekunde Pause.',
+    regel: 'Ein Feld ist etwas heller als die anderen. Tippe es an, dann kommt das nächste Bild. Es wird immer schwieriger. Schaffe in 15 Sekunden so viele wie möglich. Daneben tippen kostet 1 Sekunde Pause. Euer Durchschnitt zählt.',
     vorbereiten: () => ({ felder: Array.from({ length: 40 }, () => [Math.floor(Math.random() * 360), Math.floor(Math.random() * 10000)]) }),
     spielen(el, ctx) {
       const brett = h('div.farbbrett');
@@ -121,7 +121,7 @@
   const zielzeit = (ctx, t) => stand(ctx, t) < ANZAHL ? null : Math.max(...reihe(ctx, t).map(id => (ctx.live(id) || {}).zeit || 0));
   PA.spiele.zahlenjagd = {
     name: 'Zahlenjagd',
-    regel: `Tippt die Zahlen von 1 bis ${ANZAHL} der Reihe nach an, immer abwechselnd: Eine Person hat die ungeraden, die andere die geraden. Deine Zahlen sind farbig. Wer falsch oder zu früh tippt, dessen Bildschirm friert 1 Sekunde ein.`,
+    regel: `Ihr habt beide dieselben Zahlen von 1 bis ${ANZAHL}. Tippt sie zusammen der Reihe nach an: eine Person die 1, die andere die 2 und so weiter. Deine Zahlen sind farbig. Wer falsch oder zu früh tippt, muss 1 Sekunde warten. Wer zuerst bei ${ANZAHL} ist, gewinnt.`,
     vorbereiten(ctx) {
       const reihenfolge = {};
       ctx.teams.forEach(t => { reihenfolge[t] = PA.mischen(ctx.mitglieder(t).map(s => s.id)); });

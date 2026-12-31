@@ -96,7 +96,7 @@
 
   PA.spiele.pong = {
     name: 'Pong',
-    regel: `Jedes Team verteidigt seine Kante, eure liegt immer unten. Beide haben einen Schläger, bewegt ihn mit dem Daumen im Streifen unter dem Feld. Ihr kommt nicht aneinander vorbei! Jedes Team hat ${PA.PONG_LEBEN} Leben. Sobald jemand eines verliert, fliegen immer zwei Bälle. Wer keine Leben mehr hat, ist raus, und die Kante wird zur Wand.`,
+    regel: `Eure Kante liegt immer unten. Beide haben einen Schläger, bewegt ihn mit dem Daumen im Streifen unter dem Feld. Ihr kommt nicht aneinander vorbei! Fliegt ein Ball an euch vorbei, verliert ihr eines von 3 Leben. Sobald ein Team eines verloren hat, fliegen immer zwei Bälle. Wer keine Leben mehr hat, ist raus. Nach ${PA.PONG_ZEIT} Sekunden gewinnt, wer am meisten Leben hat.`,
 
     vorbereiten(ctx, start) {
       const teams = PA.mischen(ctx.teams), reihenfolge = {}, leben = { x: 0 };

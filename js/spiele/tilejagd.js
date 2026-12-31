@@ -24,7 +24,7 @@
 
   PA.spiele.tilejagd = {
     name: 'Tile-Jagd',
-    regel: `Ein Tile leuchtet auf, tippe es an, dann leuchtet das nächste. Daneben getippt kostet 1 Sekunde. Es ist eine Stafette: Ihr braucht zusammen ${PA.TILES_TREFFER} Treffer, zuerst spielt die eine Person, dann die andere.`,
+    regel: `Tippe immer auf das Feld, das leuchtet. Daneben getippt kostet 1 Sekunde. Ihr braucht zusammen ${PA.TILES_TREFFER} Treffer: Zuerst trifft eine Person die Hälfte, dann die andere den Rest. Wer beginnt, steht auf dem Bildschirm. Das schnellste Team gewinnt.`,
 
     vorbereiten(ctx) {
       const folge = [], reihenfolge = {};

@@ -7,7 +7,7 @@
   const total = (ctx, id) => [0, 1, 2].reduce((a, k) => a + daneben(U.antwort(ctx, id, k)), 0);
   PA.spiele.punktlandung = {
     name: 'Punktlandung',
-    regel: 'Eine Uhr läuft los und verschwindet nach 2 Sekunden. Tippe auf den Bildschirm, wenn genau 7 Sekunden vorbei sind. Es gibt drei Runden, die Abweichungen von euch beiden werden zusammengezählt. Das Team mit der kleinsten Abweichung gewinnt.',
+    regel: 'Eine Uhr läuft von 0 los. Nach 2 Sekunden siehst du sie nicht mehr, sie läuft aber weiter. Tippe auf den Bildschirm, wenn sie genau bei 7 Sekunden ist. Das machst du dreimal. Die Abweichungen von euch beiden werden zusammengezählt. Das Team mit der kleinsten gewinnt.',
     vorbereiten: (ctx, start) => ({ stand: { k: 0, start } }),
     takt: ctx => U.takt(ctx, ABLAUF),
     spielen(el, ctx) {
@@ -49,7 +49,7 @@
   const TEMPI = [2600, 2000, 1500];               // Dauer für einmal hin und her, in Millisekunden
   PA.spiele.volltreffer = {
     name: 'Volltreffer',
-    regel: 'Ein Balken saust auf und ab. Tippe, wenn er genau auf der Linie in der Mitte ist. Du hast drei Versuche, und es wird immer schneller.',
+    regel: 'Ein Balken saust auf und ab. Tippe, wenn er genau auf der Linie in der Mitte ist. Du hast drei Versuche, jeder ist schneller, und alle drei zählen. Je näher an der Linie, desto besser. Der Durchschnitt von euch beiden zählt.',
     vorbereiten: () => ({}),
     spielen(el, ctx) {
       const werte = []; let beginn = performance.now(), pause = false, fertig = false, rahmen, warten;

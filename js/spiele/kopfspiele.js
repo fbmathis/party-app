@@ -64,7 +64,7 @@
   const punkte = (ctx, k) => ctx.daten.punkte[k];
   PA.spiele.wieviele = {
     name: 'Wie viele?',
-    regel: `Für 2 Sekunden erscheinen viele Punkte. Wie viele waren es? Jeder schätzt für sich und hat ${PA.SCHAETZ_ZEIT} Sekunden Zeit. Es gibt drei Runden. Schätzt du zu hoch und dein Partner zu tief, gleicht sich das aus. Das Team mit der kleinsten Abweichung gewinnt.`,
+    regel: `Für 2 Sekunden erscheinen viele Punkte. Wie viele waren es? Jeder schätzt für sich. Es gibt drei Runden, pro Runde hast du ${PA.SCHAETZ_ZEIT} Sekunden zum Antworten. Schätzt du zu hoch und dein Partner zu tief, gleicht sich das aus. Das Team mit der kleinsten Abweichung gewinnt.`,
     vorbereiten(ctx, start) {
       return { stand: { k: 0, start }, punkte: MENGEN.map(([min, max]) => {
         const l = [], anzahl = Math.round(PA.zufall(min, max));
@@ -85,7 +85,7 @@
   const fr = (ctx, k) => PA.SCHAETZFRAGEN[ctx.daten.nr[k]];
   PA.spiele.schaetzen = {
     name: 'Schätzen',
-    regel: `Drei Schätzfragen, jeder antwortet für sich. Du hast jeweils ${PA.SCHAETZ_ZEIT} Sekunden. Schätzt du zu hoch und dein Partner zu tief, gleicht sich das aus. Das Team mit der kleinsten Abweichung in Prozent gewinnt. Bei Jahreszahlen zählt jedes Jahr 1 %.`,
+    regel: `Es kommen drei Schätzfragen, jeder antwortet für sich. Pro Frage hast du ${PA.SCHAETZ_ZEIT} Sekunden. Schätzt du zu hoch und dein Partner zu tief, gleicht sich das aus. Das Team mit der kleinsten Abweichung in Prozent gewinnt. Bei Jahreszahlen gilt: 1 Jahr daneben = 1 %.`,
     vorrat: () => PA.SCHAETZFRAGEN.length, proRunde: 3,
     vorbereiten: (ctx, start) => ({ nr: ctx.nr, stand: { k: 0, start } }),
     ...schaetzspiel({ vorlauf: 0, pause: 4500, luecke: 300, ziffernMax: 7,

@@ -15,7 +15,7 @@
 
   PA.spiele.kommando = {
     name: 'Kommandozentrale',
-    regel: `Oben steht ein Befehl. Der Knopf dafür ist aber auf dem Handy der anderen Person! Ruft euch die Befehle laut zu und drückt eure eigenen Knöpfe, beide gleichzeitig. Drückst du falsch, bist du ${PA.KOMMANDO_STRAFE} Sekunden gesperrt und siehst auch deinen Befehl nicht. Wer in ${PA.KOMMANDO_ZEIT} Sekunden am meisten schafft, gewinnt.`,
+    regel: `Oben steht ein Befehl. Ruf ihn laut deinem Partner zu, nur er hat den Knopf dafür. Gleichzeitig ruft er dir Befehle zu, die du drücken musst. Ihr müsst nicht aufeinander warten. Drückst du falsch, bist du ${PA.KOMMANDO_STRAFE} Sekunden gesperrt und siehst auch deinen Befehl nicht. Wer in ${PA.KOMMANDO_ZEIT} Sekunden am meisten schafft, gewinnt.`,
     vorbereiten(ctx) {
       const kr = {}, pulte = {};
       ctx.teams.forEach(t => {

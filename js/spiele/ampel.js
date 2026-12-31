@@ -6,7 +6,7 @@
 
   PA.spiele.ampel = {
     name: 'Ampel',
-    regel: 'Dreimal wird es grün. Tippe dann so schnell wie möglich irgendwo auf den Bildschirm. Wer zu früh tippt, bekommt 1 Sekunde.',
+    regel: 'Warte, bis es grün wird, und tippe dann sofort irgendwo auf den Bildschirm. Das machst du dreimal. Tippst du zu früh, zählt dieser Versuch als 1 Sekunde. Das Team mit dem schnellsten Durchschnitt gewinnt.',
 
     vorbereiten() {
       let t = 0;
