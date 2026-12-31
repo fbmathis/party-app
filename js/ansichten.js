@@ -127,7 +127,7 @@ PA.ansichten = (function () {
         h('li', null, 'Die Spielleitung teilt die Teams ein oder lost sie aus. Danach gebt ihr eurem Team einen Namen. Beide schreiben im selben Feld, und beide müssen ihn bestätigen.'),
         h('li', null, `Es gibt ${anzahl} Spiele, die Spielleitung wählt aus, welche dabei sind. «Kurz» spielt jedes einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
-        h('li', null, 'Bei manchen Spielen spielt nur eine Person pro Team, und die andere darf helfen. Bei anderen habt ihr verschiedene Aufgaben. Meistens bestimmt ihr vorher, wer was macht, manchmal lost die App es aus.'),
+        h('li', null, 'Bei manchen Spielen habt ihr im Team verschiedene Aufgaben. Die App lost aus, wer was macht, und vor dem Start steht auf deinem Handy, was du tun musst.'),
         h('li', null, 'Kennt ihr ein Spiel noch nicht? Die Spielleitung kann vor jeder Runde «Zuerst eine Testrunde» wählen. Ihr seht, wie viele Punkte es gegeben hätte, aber sie zählen nicht. Danach spielt ihr es richtig.'),
         h('li', null, 'Nach dem Spiel seht ihr zuerst euer eigenes Resultat, dann die Rangliste. Die Spielleitung tippt auf «Weiter».'))),
       abschnitt('Punkte', p('In jedem Spiel gibt es gleich viele Punkte. Bei 5 Teams:'),
@@ -239,15 +239,20 @@ PA.ansichten = (function () {
       onclick: () => PA.leitung.setze('jokerwahl/' + ich.id, meiner ? null : R.lage.runde) }, gross, h('small', null, klein));
   }
 
+  // Was ist in diesem Spiel meine Aufgabe? {p} steht für den Namen des Partners.
+  function rollenText(R, ich, spiel, lang) {
+    const m = L.team(R, ich.team), partner = m.find(s => s.id !== ich.id), allein = m.filter(s => !s.test).length === 1;
+    const [titel, text] = allein && !(partner && spiel.rolle.testspielerHilft) ? ['Du spielst beide Rollen', 'Du bist allein im Team und machst beide Aufgaben.']
+      : allein || L.haupt(R, ich.team) === ich.id ? spiel.rolle.haupt : spiel.rolle.andere;
+    return h('div.rolle-fest', null, h('b', null, titel), lang && h('p', null, text.replaceAll('{p}', partner ? partner.name : '')));
+  }
+
   function intro(R) {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], runde = R.lage.runde, bereit = L.bereit(R, ich.id), warten = PA.leitung.wartenAuf(R);
-    const wahl = spiel.einer && ich.team != null ? L.wahl(R, ich.team) : null, ausgelost = spiel.auslosen && wahl, waehlen = spiel.einer && !spiel.auslosen && ich.team != null && L.team(R, ich.team).length > 1;
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
       h('div.mitte', null, rundeText(R), h('h1' + (Math.max(...spiel.name.split(' ').map(w => w.length)) > 14 ? '.lang' : ''), null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('div.regelblock', null, vorschau(L.runde(R).spiel), h('p.regel', null, spiel.regel))),
       h('div.fuss', null,
-        ausgelost && h('p.rolle-fest', null, L.team(R, ich.team).filter(s => !s.test).length === 1 ? 'Du spielst beide Rollen' : wahl === ich.id ? spiel.rolle.haupt : spiel.rolle.andere),
-        waehlen && h('div.vertreter', null, h('p', null, spiel.rolle ? spiel.rolle.frage : 'Wer von euch spielt?'), h('div.reihe', null, L.team(R, ich.team).map(s =>
-          h('button.knopf.leise', { type: 'button', 'aria-pressed': String(wahl === s.id), onclick: () => PA.leitung.setze('wahl/' + ich.team, { runde, id: s.id }) }, s.name)))),
+        spiel.rolle && ich.team != null && rollenText(R, ich, spiel, true),
         ich.team != null && (bereit ? h('p.ok', null, 'Du bist bereit.') : knopf('Ich bin bereit', () => PA.leitung.setze('bereit/' + ich.id, runde))),
         h('div.reihe', null, jokerKnopf(R, ich),
           R.leitung === ich.id && R.plan.length > 1 && knopf(R.lage.probe ? 'Doch ohne Testrunde' : 'Zuerst eine Testrunde', () => PA.leitung.probeSetzen(!R.lage.probe), 'leise')),
@@ -257,10 +262,10 @@ PA.ansichten = (function () {
 
   // ---------- Countdown vor dem Spiel ----------
   function countdown(R, bisStart) {
-    const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], v = spiel.einer && ich.team != null ? ((R.lage.daten || {}).vertreter || {})[ich.team] : null;
+    const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel];
     const zahl = h('p.zahl');
     const el = h('main.countdown', { stil: farbe(ich.team ?? 0) }, h('p', null, spiel.name + (R.lage.probe ? ' (Testrunde)' : '')), zahl,
-      v && h('p', null, spiel.rolle ? (v === ich.id ? spiel.rolle.haupt : spiel.rolle.andere) : v === ich.id ? 'Du spielst!' : (R.spieler[v] || {}).name + ' spielt, du darfst helfen'),
+      spiel.rolle && ich.team != null && rollenText(R, ich, spiel),
       (R.lage.joker || []).length > 0 && h('p.joker-ansage', null, PA.aufzaehlen(R.lage.joker.map(t => team(t).name)) + (R.lage.joker.length > 1 ? ' spielen doppelt!' : ' spielt doppelt!')));
     const zeige = () => { zahl.textContent = Math.max(1, Math.min(3, Math.ceil(bisStart() / 1000))); };
     zeige();

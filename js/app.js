@@ -100,6 +100,7 @@ PA.app = (function () {
     const R = app.raum;
     if (!R) { zeigeNeu('start', () => PA.ansichten.start(param.get('raum')), erzwingen); return; }
     const { phase, runde, start } = R.lage;
+    if (phase !== 'lobby' && !L.planOk(R)) return;   // die Leitung räumt das gleich auf
     // Beim Eintippen des Teamnamens nur auffrischen, sonst ginge die Tastatur zu
     if (phase === 'taufe') {
       const k = 'taufe|' + R.lage.seit + '|' + app.ich().team;

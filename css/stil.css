@@ -122,10 +122,9 @@ button, input { font: inherit; color: inherit; }
 .tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; } .tasten button { min-height: clamp(50px, 9vh, 68px); font-size: 28px; font-weight: 700; background: rgba(255, 255, 255, .16); } .tasten .ok-taste { background: #FFC42E; color: var(--nacht); } .ok-taste:disabled { opacity: .35; }
 .unten { display: grid; gap: 10px; }
 .frage { font-size: 26px; font-weight: 700; line-height: 1.2; text-align: center; }
-.buchstaben { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block: auto; } .buchstaben span { background: #fff; color: var(--nacht); border-radius: 10px; font-size: 44px; font-weight: 800; width: 1.35em; text-align: center; line-height: 1.35; }
 .info { font-weight: 700; font-size: 20px; }
 .brettspiel :focus-visible { outline-color: #fff; }
-@media (max-height: 740px) { .brettspiel { gap: 12px; } .frage { font-size: 22px; } .tasten button { min-height: 50px; } .anzeige { font-size: 44px; } .zahlenbrett button { aspect-ratio: 1.15; } .zahlenbrett { gap: 7px; } .ana-wahl button { min-height: 50px; } .haende li { min-height: 42px; } .zeichenwahl span { font-size: 42px; } .buchstaben span { font-size: 36px !important; } .namensliste li { min-height: 36px; padding-block: 4px; } .namen h1 { font-size: 36px; } .intro h1 { font-size: 52px; } .intro .regel { font-size: 18px; } .intro .mitte { padding: 8px 0; }
+@media (max-height: 740px) { .brettspiel { gap: 12px; } .frage { font-size: 22px; } .tasten button { min-height: 50px; } .anzeige { font-size: 44px; } .zahlenbrett button { aspect-ratio: 1.15; } .zahlenbrett { gap: 7px; } .namensliste li { min-height: 36px; padding-block: 4px; } .namen h1 { font-size: 36px; } .intro h1 { font-size: 52px; } .intro .regel { font-size: 18px; } .intro .mitte { padding: 8px 0; }
 }
 
 /* Teams zusammenstellen per Ziehen */
@@ -168,14 +167,7 @@ button, input { font: inherit; color: inherit; }
 .intro { padding-bottom: 0; } .intro .fuss { position: sticky; bottom: 0; background: inherit; padding: 10px 0 max(14px, env(safe-area-inset-bottom)); }
 .probe-knoepfe { position: sticky; bottom: 0; background: #fff; padding: 8px 0 max(14px, env(safe-area-inset-bottom)); margin-bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); } .probe-knoepfe .knopf { position: static; font-size: 18px; }
 .probe { font-weight: 800; } .intro .probe { background: var(--nacht); color: #fff; border-radius: 10px; padding: 8px 14px; justify-self: start; }
-.vertreter { display: grid; gap: 8px; font-weight: 600; } .vertreter [aria-pressed=true] { background: #fff; box-shadow: 0 0 0 3px var(--nacht); }
-.rolle { font-weight: 700; } .mit-menue .rolle { margin-top: -44px; min-height: 32px; padding-right: 90px; }
-.pips { display: flex; gap: 8px; } .pips i { flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .18); } .pips .voll { background: var(--team); }
-.ana-inhalt { display: grid; gap: 18px; align-content: center; flex: 1; } .ana-wahl { display: grid; gap: 9px; } .ana-wahl button { min-height: 58px; font-size: 24px; font-weight: 800; letter-spacing: .04em; background: var(--team); color: var(--nacht); touch-action: manipulation; }
-.brettspiel button:disabled { cursor: default; } .ana-wahl button:disabled { opacity: .75; }
-.andere-teams { display: flex; gap: 6px; } .andere-teams span { flex: 1; border-radius: 8px; padding: 6px 2px; text-align: center; color: var(--nacht); font-weight: 800; font-size: 15px; white-space: nowrap; }
-.haende { display: grid; gap: 6px; } .haende li { color: var(--nacht); border-radius: 10px; padding: 4px 14px; min-height: 50px; display: flex; justify-content: space-between; align-items: center; } .haende .raus { opacity: .4; } .hand { font-weight: 700; font-size: 18px; } .haende .hand { font-size: 24px; }
-.zeichenwahl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .zeichenwahl button { background: rgba(255, 255, 255, .16); font-weight: 700; padding: 10px 4px 12px; touch-action: manipulation; } .zeichenwahl span { display: block; font-size: 54px; line-height: 1.2; } .zeichenwahl [aria-pressed=true] { background: var(--team); color: var(--nacht); } .zeichenwahl button:disabled:not([aria-pressed=true]) { opacity: .4; }
+.brettspiel button:disabled { cursor: default; }
 
 /* Farbenklau */
 .klau { justify-content: flex-start; gap: 12px; } .klaustand { display: flex; gap: 3px; } .klaustand span { flex: 1 1 0; min-width: 26px; color: var(--nacht); font-weight: 800; text-align: center; border-radius: 6px; padding: 3px 0; font-size: 17px; transition: flex-grow .2s; } .klaustand .wir { box-shadow: 0 0 0 3px #fff; }
@@ -225,7 +217,7 @@ button, input { font: inherit; color: inherit; }
 .intro h1.lang { font-size: min(12.4vw, 60px); }
 @media (max-height: 740px) {
   .intro h1 { font-size: 44px; } .intro .regel { font-size: 16px; line-height: 1.33; } .intro .mitte { gap: 7px; }
-  .intro .fuss { gap: 7px; } .intro .fuss .knopf { min-height: 46px; padding-block: 6px; font-size: 17px; } .vertreter { gap: 5px; font-size: 16px; } .intro .warten { font-size: 14px; }
+  .intro .fuss { gap: 7px; } .intro .fuss .knopf { min-height: 46px; padding-block: 6px; font-size: 17px; } .intro .warten { font-size: 14px; }
   .vorschau img { width: 96px; } .vorschau img:not(:only-child) { width: 72px; }
 }
 .rangliste { isolation: isolate; }
@@ -250,7 +242,7 @@ button, input { font: inherit; color: inherit; }
 @media (max-height: 740px) { .intro .fuss .reihe .knopf { font-size: 16px; line-height: 1.15; } .intro .fuss .knopf small { font-size: 12.5px; } }
 
 /* Ausgeloste Rolle und automatischer Joker */
-.rolle-fest { font-weight: 800; font-size: 20px; text-align: center; background: #fff; border-radius: 12px; padding: 9px 12px; }
+.rolle-fest { text-align: center; background: #fff; border-radius: 12px; padding: 9px 14px 10px; } .rolle-fest b { display: block; font-weight: 800; font-size: 21px; line-height: 1.2; } .rolle-fest p { font-size: 17px; line-height: 1.3; margin-top: 2px; }
 .joker-fest { background: #fff; border-radius: 14px; box-shadow: inset 0 0 0 3px var(--nacht); padding: 7px 10px; text-align: center; font-weight: 700; line-height: 1.15; } .joker-fest small { display: block; font-size: 13px; font-weight: 600; }
 
 /* Kommandozentrale */

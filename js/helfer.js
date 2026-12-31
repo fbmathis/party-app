@@ -66,19 +66,18 @@ PA.lies = {
   aktiveTeams: R => PA.TEAMS.map((_, i) => i).filter(t => PA.lies.team(R, t).length),
   punkte: (R, t) => (R.punkte || {})[t] || 0,
   runde: R => (R.plan || [])[R.lage.runde],
+  planOk: R => (R.plan || []).every(p => PA.spiele[p.spiel]),
   // Was ein Spieler in dieser Runde bisher geschickt hat
   live: (R, id) => { const l = (R.live || {})[id]; return l && l.runde === R.lage.runde ? l : null; },
   bereit: (R, id) => (R.bereit || {})[id] === R.lage.runde,
-  // Bei Spielen für eine Person pro Team: Wen hat das Team bestimmt?
-  wahl: (R, t) => {
-    const m = PA.lies.team(R, t), w = (R.wahl || {})[t];
-    if (m.length === 1) return m[0].id;
-    const { spiel } = PA.lies.runde(R);
-    if (PA.spiele[spiel].auslosen && m.length) {  // die App lost aus, beim zweiten Mal am Abend wird getauscht
-      const ids = m.map(s => s.id).sort(), mal = R.plan.slice(0, R.lage.runde).filter(p => p.spiel === spiel).length;
-      return ids[([...ids.join('') + spiel].reduce((a, c) => a + c.charCodeAt(0), R.zufall || 0) + mal) % ids.length];
-    }
-    return w && w.runde === R.lage.runde && m.some(s => s.id === w.id) ? w.id : null;
+  // Bei Spielen mit zwei verschiedenen Aufgaben lost die App aus, wer die Hauptaufgabe hat. Alle Handys
+  // rechnen aus denselben Zahlen dasselbe aus. Beim zweiten Mal am Abend wird getauscht.
+  haupt: (R, t) => {
+    const ids = PA.lies.team(R, t).map(s => s.id).sort(), { spiel } = PA.lies.runde(R);
+    const mal = R.plan.slice(0, R.lage.runde).filter(p => p.spiel === spiel).length;
+    let z = 2166136261;
+    for (const c of ids.join('') + spiel + (R.zufall || 0)) z = Math.imul(z ^ c.charCodeAt(0), 16777619);
+    return ids[(((z ^ z >>> 15) >>> 3) + mal) % ids.length];
   },
   // Joker: Wie viele hat ein Team noch, wer hat ihn für diese Runde gedrückt, und gilt er?
   // Er gilt erst, wenn alle echten Mitglieder des Teams gedrückt haben.

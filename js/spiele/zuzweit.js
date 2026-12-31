@@ -1,5 +1,5 @@
 // BLINDES LABYRINTH, BLITZMALER und VIER HÄNDE, EIN STIFT: Beide Partner haben verschiedene
-// Aufgaben und müssen sich verständigen. Vor der Runde bestimmt jedes Team, wer was macht.
+// Aufgaben und müssen sich verständigen. Wer was macht, lost die App aus.
 (function () {
   const { h } = PA;
   const echte = (ctx, t) => ctx.mitglieder(t).filter(s => !s.test);
@@ -62,8 +62,9 @@
   const labZiel = (ctx, t) => ort(ctx, t) === lab(ctx, t).nach ? ctx.live(haupt(ctx, t)).zeit : null;
 
   PA.spiele.labyrinth = {
-    name: 'Blindes Labyrinth', einer: true, bilder: 2,
-    rolle: { frage: 'Wer steuert blind?', haupt: 'Du steuerst blind', andere: 'Du siehst das Labyrinth' },
+    name: 'Blindes Labyrinth', bilder: 2,
+    rolle: { haupt: ['Du steuerst blind', 'Du hast nur die Pfeile. {p} sagt dir, wohin du gehen musst.'],
+      andere: ['Du sagst den Weg an', 'Du siehst das Labyrinth. Führe {p} mit Worten ins Ziel.'] },
     regel: 'Eine Person hat nur die Pfeile und sieht kein Labyrinth. Die andere sieht alles und sagt den Weg an. Wer in eine Wand läuft, muss kurz warten. Nicht aufs andere Handy schauen!',
     vorbereiten(ctx) {
       const m = labyrinth(), l = {};
@@ -139,9 +140,10 @@
   const striche = (ctx, t) => Object.values(((ctx.live(haupt(ctx, t)) || {}).s || {})['w' + wortNr(ctx, t)] || {}).filter(Boolean);
 
   PA.spiele.blitzmaler = {
-    name: 'Blitzmaler', einer: true, bilder: 2,
-    rolle: { frage: 'Wer zeichnet?', haupt: 'Du zeichnest', andere: 'Du rätst' },
-    regel: `Eine Person zeichnet mit dem Finger, ohne Buchstaben und ohne zu reden. Die andere sieht die Zeichnung live und wählt aus vier Begriffen den richtigen. Richtig gibt einen Punkt, falsch zieht einen ab und kostet 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
+    name: 'Blitzmaler', bilder: 2,
+    rolle: { testspielerHilft: true, haupt: ['Du zeichnest', 'Zeichne den Begriff für {p}. Nicht reden, keine Buchstaben!'],
+      andere: ['Du rätst', 'Schau, was {p} zeichnet, und tippe auf den richtigen Begriff.'] },
+    regel: `Eine Person zeichnet, ohne Buchstaben und ohne zu reden. Die andere sieht es live und wählt aus vier Begriffen. Richtig gibt einen Punkt, falsch zieht einen ab und kostet 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
     vorbereiten: () => ({ woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 4) })) }),
     spielen(el, ctx) {
       const t = ctx.ich.team, malt = haupt(ctx, t) === ctx.ich.id, raet = !malt && rater(ctx, t) === ctx.ich.id, solo = malt && ctx.mitglieder(t).length === 1;
@@ -263,8 +265,9 @@
   const vZiel = (ctx, t) => { const l = ctx.live(haupt(ctx, t)); return l && l.fertig ? l.zeit : null; };
 
   PA.spiele.vierhaende = {
-    name: 'Vier Hände, ein Stift', einer: true, auslosen: true, linie,
-    rolle: { haupt: 'Du steuerst links und rechts', andere: 'Du steuerst hoch und runter' },
+    name: 'Vier Hände, ein Stift', linie,
+    rolle: { haupt: ['Du steuerst links und rechts', 'Schieb den Finger seitwärts. {p} steuert hoch und runter.'],
+      andere: ['Du steuerst hoch und runter', 'Schieb den Finger hoch und runter. {p} steuert links und rechts.'] },
     regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
     vorbereiten() {
       const j = v => Math.round(v + PA.zufall(-5, 5)), spiegel = Math.random() < 0.5;

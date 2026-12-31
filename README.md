@@ -7,7 +7,7 @@ Party-Spiele für bis zu 5 Zweierteams. Alle spielen gleichzeitig, jeder auf dem
 | Datei | Inhalt |
 |---|---|
 | `js/einstellungen.js` | Punkte, Teamnamen, Farben, Spieldauer. Hier kannst du gefahrlos Werte ändern. |
-| `js/fragen.js` | Schätzfragen und Anagramm-Wörter, zum Ergänzen |
+| `js/fragen.js` | Schätzfragen, Begriffe und Befehle, zum Ergänzen |
 | `js/spiele/` | Die Spiele, verwandte stehen in derselben Datei |
 | `js/leitung.js` | Ablauf des Abends, Auswertung und Punkte |
 | `js/ansichten.js` | Alle Bildschirme ausser den Spielen |

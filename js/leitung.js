@@ -105,7 +105,7 @@ PA.leitung = (function () {
     const plan = planen(durchgaenge, nurSpiel, gewaehlt(R)), joker = Math.min(PA.JOKER, Math.floor(plan.length / 3));
     aendere({ ...w, punkte, plan, zufall: Math.floor(Math.random() * 1000), lage: { phase: nurSpiel ? 'intro' : 'taufe', runde: 0, seit: PA.jetzt() },
       joker: nurSpiel ? null : Object.fromEntries(L.aktiveTeams(R).map(t => [t, joker])),
-      live: null, wahl: null, bereit: null, resultat: null, jokerwahl: null, passt: null });
+      live: null, bereit: null, resultat: null, jokerwahl: null, passt: null });
     return true;
   }
 
@@ -153,13 +153,10 @@ PA.leitung = (function () {
     const R = PA.app.raum, spiel = PA.spiele[L.runde(R).spiel];
     if (R.lage.phase !== 'intro') return;
     const start = Math.round(PA.jetzt()) + 4000, vertreter = {};
-    if (spiel.einer) L.aktiveTeams(R).forEach(t => {
-      const m = L.team(R, t);
-      vertreter[t] = L.wahl(R, t) || (m.find(s => s.online && !s.test) || m[0]).id;
-    });
+    if (spiel.rolle) L.aktiveTeams(R).forEach(t => { vertreter[t] = L.haupt(R, t); });
     const daten = spiel.vorbereiten(kontext(PA.app.ich()), start);
     const joker = L.aktiveTeams(R).filter(t => L.jokerGilt(R, t));
-    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, probe: R.lage.probe || null, joker, start, daten: { ...daten, ...(spiel.einer ? { vertreter } : {}) } } });
+    aendere({ live: null, lage: { phase: 'spiel', runde: R.lage.runde, probe: R.lage.probe || null, joker, start, daten: { ...daten, ...(spiel.rolle ? { vertreter } : {}) } } });
   }
 
   // Punkte nach Rang. Wer gleich gut ist, teilt sich die Punkte der betroffenen Ränge.
@@ -202,6 +199,8 @@ PA.leitung = (function () {
   function takt() {
     const R = PA.app.raum;
     if (!R || !R.lage || R.leitung !== PA.app.id) return;
+    // Ein alter Raum enthält vielleicht ein Spiel, das es nicht mehr gibt: zurück in den Warteraum
+    if (R.lage.phase !== 'lobby' && !L.planOk(R)) { aendere({ lage: { phase: 'lobby', runde: -1 }, plan: null }); return; }
     if (R.lage.phase === 'taufe' && PA.jetzt() - R.lage.seit > 1500 && !namenFehlen(R).length) vorstellen();
     if (R.lage.phase === 'vorstellung' && PA.jetzt() - R.lage.seit > PA.VORSTELLUNG * 1000) ersteRunde();
     if (R.lage.phase === 'intro') introTakt(R);
@@ -212,8 +211,6 @@ PA.leitung = (function () {
     if (PA.jetzt() - R.lage.seit > 800) {
       const w = {}, runde = R.lage.runde;
       L.spieler(R).filter(s => s.test && !L.bereit(R, s.id)).forEach(s => { w['bereit/' + s.id] = runde; });
-      if (PA.spiele[L.runde(R).spiel].einer) L.aktiveTeams(R).filter(t => !L.wahl(R, t) && L.team(R, t).every(s => s.test))
-        .forEach(t => { w['wahl/' + t] = { runde, id: PA.mischen(L.team(R, t))[0].id }; });
       if (Object.keys(w).length) { aendere(w); return; }
     }
     if (!wartenAuf(R).length) rundeStarten();
@@ -221,10 +218,7 @@ PA.leitung = (function () {
 
   // Auf wen warten wir noch? Liste von Namen.
   function wartenAuf(R) {
-    const liste = L.spieler(R).filter(s => s.team != null && s.online && !L.bereit(R, s.id)).map(s => s.name);
-    if (PA.spiele[L.runde(R).spiel].einer)
-      L.aktiveTeams(R).filter(t => !L.wahl(R, t)).forEach(t => liste.push('Wahl von ' + PA.TEAMS[t].name));
-    return liste;
+    return L.spieler(R).filter(s => s.team != null && s.online && !L.bereit(R, s.id)).map(s => s.name);
   }
 
   let schluss = { runde: null, seit: 0 };         // seit wann ist das laufende Spiel fertig?
@@ -232,10 +226,9 @@ PA.leitung = (function () {
     const spiel = PA.spiele[L.runde(R).spiel], ctx = kontext(PA.app.ich()), k = R.lage.start;
     if (ctx.vergangen < 0) return;
     if (schluss.runde !== k) {
-      ctx.spieler().filter(s => s.test && (!spiel.einer || spiel.rolle || ctx.vertreter(s.team) === s.id)).forEach(s => spiel.testspieler(ctx, s));
+      ctx.spieler().filter(s => s.test).forEach(s => spiel.testspieler(ctx, s));
       if (spiel.takt) spiel.takt(ctx);
       const fertig = spiel.fertig ? spiel.fertig(ctx)
-        : spiel.einer ? ctx.teams.every(t => !ctx.offen(ctx.vertreter(t)))
         : ctx.spieler().every(s => !ctx.offen(s.id));
       if (fertig || ctx.vergangen > spiel.dauer(ctx.daten)) schluss = { runde: k, seit: PA.jetzt() };
     } else if (PA.jetzt() - schluss.seit > PA.PAUSE_EIGENES * 1000) auswerten();   // zuerst das eigene Resultat zeigen

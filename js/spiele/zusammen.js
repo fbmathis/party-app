@@ -78,8 +78,9 @@
   const LINKS = 8, RECHTS = 92, OBEN = 14, UNTEN = 112;
   const bN = (ctx, t) => (ctx.live(haupt(ctx, t)) || {}).n || 0;
   PA.spiele.balance = {
-    name: 'Balanceakt', einer: true, auslosen: true,
-    rolle: { haupt: 'Du bewegst das linke Ende', andere: 'Du bewegst das rechte Ende' },
+    name: 'Balanceakt',
+    rolle: { haupt: ['Du bewegst das linke Ende', 'Schieb den Finger hoch und runter. {p} hat das rechte Ende.'],
+      andere: ['Du bewegst das rechte Ende', 'Schieb den Finger hoch und runter. {p} hat das linke Ende.'] },
     regel: `Auf einem Brett rollt eine Kugel. Eine Person hebt und senkt das linke Ende, die andere das rechte. Rollt die Kugel zusammen zu den Sternen. Fällt sie herunter, verliert ihr etwas Zeit. Wer in ${PA.BALANCE_ZEIT} Sekunden am meisten Sterne sammelt, gewinnt.`,
     vorbereiten() {
       const s = [[50, 46]];
@@ -255,8 +256,9 @@
   const mFort = (ctx, t) => { const l = mStand(ctx, t); return l.i >= STUFEN.length ? l.i : l.i + 0.9 * richtige(l.f, ctx.daten.muster[t][l.i]) / STUFEN[l.i][1]; };
 
   PA.spiele.muster = {
-    name: 'Muster nachbauen', einer: true, bilder: 2,
-    rolle: { frage: 'Wer baut nach?', haupt: 'Du baust nach', andere: 'Du beschreibst das Muster' },
+    name: 'Muster nachbauen', bilder: 2,
+    rolle: { haupt: ['Du baust nach', '{p} beschreibt dir das Muster. Tippe zuerst auf die Farbe, dann auf das Feld.'],
+      andere: ['Du beschreibst das Muster', 'Sag {p}, welche Farbe auf welches Feld kommt.'] },
     regel: `Eine Person sieht ein Muster aus farbigen Feldern und beschreibt es. Die andere baut es nach. Wer beschreibt, sieht live mit und kann korrigieren. Stimmt alles, kommt sofort das nächste. Wer zuerst ${STUFEN.length} Muster schafft, gewinnt. Nicht aufs andere Handy schauen!`,
     vorbereiten(ctx) {
       const basis = STUFEN.map(([n, felder]) => { const p = PA.mischen(Array.from({ length: n * n }, (_, i) => i)).slice(0, felder), z = Array(n * n).fill(-1); p.forEach((i, k) => { z[i] = k < 4 ? k : Math.floor(Math.random() * 4); }); return z; });
