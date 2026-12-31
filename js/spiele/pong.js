@@ -4,9 +4,12 @@
 // So bleibt es trotz Verzögerung fair: Der Ball fliegt immer geradeaus. In der Datenbank
 // steht nur seine Bahn (Ecken mit Uhrzeit), und jedes Handy rechnet selbst aus, wo er gerade
 // ist. Ob ein Schläger trifft, entscheidet das Handy, dem der Schläger gehört.
+//
+// Bis zum ersten verlorenen Leben ist ein Ball im Spiel, danach immer zwei. Jeder hat seinen eigenen
+// Platz in der Datenbank (baelle/b0, baelle/b1). Neue Bälle gibt es erst, wenn alle draussen sind.
 (function () {
   const { h } = PA;
-  const LIMITE = PA.PONG_ZEIT, BALL = 0.045, GNADE = 400;    // GNADE: so lange wartet die Leitung auf einen Treffer
+  const LIMITE = PA.PONG_ZEIT, BALL = 0.045, GNADE = 400, PAUSE = 2200;    // GNADE: so lange wartet die Leitung auf einen Treffer
   const runden = x => Math.round(x * 1e4) / 1e4;
 
   // ---------- Spielfeld ----------
@@ -51,9 +54,24 @@
     for (let i = 0; i < 40; i++) {
       const b = bahn(F, lebendig, 0, 0, Math.random() * 2 * Math.PI, tempo, zeit);
       // Nicht direkt in die Ecke, und nach einem Tor zuerst zu jemand anderem
-      if (b && b.stelle > 0.12 && b.stelle < 0.88 && (i > 20 || F.seiten[b.seite].team !== meiden)) return b;
+      if (b && b.stelle > 0.12 && b.stelle < 0.88 && (i > 25 || !meiden.includes(F.seiten[b.seite].team))) return b;
     }
     return bahn(F, lebendig, 0, 0, F.seiten.find(s => lebendig(s.team)).w, tempo, zeit);
+  }
+  // Zwei Bälle fliegen zuerst zu verschiedenen Teams. nr zählt pro Ball weiter, damit jede Bahn eindeutig ist.
+  function neueBaelle(F, lebendig, zeit, tempo, satz, anzahl, meiden) {
+    const l = {};
+    let nicht = meiden == null ? [] : [meiden];
+    for (let i = 0; i < anzahl; i++) { const b = anspiel(F, lebendig, zeit, tempo, nicht); l['b' + i] = { ...b, nr: satz * 1000 + 1 }; nicht = [F.seiten[b.seite].team]; }
+    return l;
+  }
+  const baelle = ctx => Object.entries(ctx.daten.baelle || {}).filter(([, b]) => b);
+  // Wo ist der Ball, und wohin fliegt er gerade?
+  function lage(b, jetzt) {
+    const p = b.punkte;
+    let i = 1; while (i < p.length - 1 && jetzt > p[i][2]) i++;
+    const [x0, y0, t0] = p[i - 1], [x1, y1, t1] = p[i], a = Math.max(0, Math.min(1, (jetzt - t0) / Math.max(1, t1 - t0)));
+    return { x: x0 + (x1 - x0) * a, y: y0 + (y1 - y0) * a, w: Math.atan2(y1 - y0, x1 - x0) };
   }
   // Abprall: Je weiter aussen am Schläger, desto schräger
   function abprall(ctx, F, b, mitte, br) {
@@ -77,34 +95,53 @@
   }
 
   PA.spiele.pong = {
-    name: 'Pong', menue: true,
-    regel: `Jedes Team verteidigt seine Kante, eure liegt immer unten. Beide haben einen Schläger, bewegt ihn mit dem Daumen im Streifen unter dem Feld. Ihr kommt nicht aneinander vorbei! Jedes Team hat ${PA.PONG_LEBEN} Leben. Wer keine mehr hat, ist raus, und die Kante wird zur Wand.`,
+    name: 'Pong',
+    regel: `Jedes Team verteidigt seine Kante, eure liegt immer unten. Beide haben einen Schläger, bewegt ihn mit dem Daumen im Streifen unter dem Feld. Ihr kommt nicht aneinander vorbei! Jedes Team hat ${PA.PONG_LEBEN} Leben. Sobald jemand eines verliert, fliegen immer zwei Bälle. Wer keine Leben mehr hat, ist raus, und die Kante wird zur Wand.`,
 
     vorbereiten(ctx, start) {
       const teams = PA.mischen(ctx.teams), reihenfolge = {}, leben = { x: 0 };
       teams.forEach(t => { reihenfolge[t] = PA.mischen(ctx.mitglieder(t).map(s => s.id)); leben[t] = PA.PONG_LEBEN; });
       const F = feld({ daten: { teams } });
-      return { teams, reihenfolge, leben, raus: { x: 0 }, ball: { ...anspiel(F, t => t != null, start + 800, PA.PONG_TEMPO), nr: 1 } };
+      return { teams, reihenfolge, leben, raus: { x: 0 }, satz: 1, baelle: neueBaelle(F, t => t != null, start + 800, PA.PONG_TEMPO, 1, 1) };
     },
 
     // Nur die Leitung: Tore zählen und für die Testspieler abprallen lassen
     takt(ctx) {
-      const { ball: b, leben, raus, tor } = ctx.daten, jetzt = PA.jetzt(), F = feld(ctx), t = F.seiten[b.seite].team;
-      if (this.erledigt === ctx.start + '|' + b.nr || (tor && tor.nr === b.nr) || jetzt < ankunft(b)) return;
-      const r = ctx.daten.reihenfolge[t], i = r.findIndex((id, i) => trifft(b, platz(ctx, t, i), breite(ctx, t)));
-      const person = i >= 0 && ctx.mitglieder(t).find(s => s.id === r[i]);
-      if (person && person.test) {
-        this.erledigt = ctx.start + '|' + b.nr;
-        ctx.schreibe('ball', abprall(ctx, F, b, platz(ctx, t, i), breite(ctx, t)));
-        return;
+      const F = feld(ctx), jetzt = PA.jetzt();
+      if (this.spiel !== ctx.start) { this.spiel = ctx.start; this.erledigt = {}; }
+      for (const [k, b] of baelle(ctx)) {
+        const { leben, raus, satz } = ctx.daten, t = F.seiten[b.seite].team;
+        if (this.erledigt[k] >= b.nr || jetzt < ankunft(b)) continue;
+        const r = ctx.daten.reihenfolge[t], i = r.findIndex((id, i) => trifft(b, platz(ctx, t, i), breite(ctx, t)));
+        const person = i >= 0 && ctx.mitglieder(t).find(s => s.id === r[i]);
+        if (person && person.test && lebt(ctx, t)) {
+          this.erledigt[k] = b.nr;
+          ctx.schreibe('baelle/' + k, abprall(ctx, F, b, platz(ctx, t, i), breite(ctx, t)));
+          continue;
+        }
+        if (jetzt < ankunft(b) + GNADE) continue;
+        // Tor: Dieser Ball ist draussen
+        this.erledigt[k] = b.nr;
+        const neu = { ...leben, [t]: Math.max(0, leben[t] - 1) }, lebendig = x => x != null && neu[x] > 0, da = ctx.daten.teams.filter(lebendig).length;
+        const w = { 'lage/daten/leben': neu, 'lage/daten/tor': { t, zeit: Math.round(jetzt) }, ['lage/daten/baelle/' + k]: null };
+        if (!neu[t] && leben[t]) w['lage/daten/raus'] = { ...raus, [t]: Object.keys(raus).length };
+        const andere = baelle(ctx).filter(([x]) => x !== k);
+        if (da > 1 && !andere.length) {           // alle draussen: Pause, dann zwei neue
+          const l = neueBaelle(F, lebendig, jetzt + PAUSE, PA.PONG_TEMPO * (1 + 0.7 * ctx.vergangen / LIMITE / 1000), satz + 1, 2, t);
+          w['lage/daten/satz'] = satz + 1; w['lage/daten/baelle'] = l; delete w['lage/daten/baelle/' + k];
+        } else if (da > 1 && !neu[t]) {           // Fliegt der andere Ball zu diesem Team, wird dessen Kante für ihn zur Wand
+          andere.filter(([, x]) => F.seiten[x.seite].team === t).forEach(([x, c]) => {
+            const o = lage(c, jetzt), neuB = bahn(F, lebendig, o.x, o.y, o.w, c.tempo, jetzt);
+            w['lage/daten/baelle/' + x] = neuB && { ...neuB, nr: c.nr + 1 };
+          });
+        }
+        PA.leitung.aendere(w);
+        return;                                   // der andere Ball kommt im nächsten Takt dran, mit frischen Daten
       }
-      if (jetzt < ankunft(b) + GNADE) return;
-      this.erledigt = ctx.start + '|' + b.nr;
-      const neu = { ...leben, [t]: leben[t] - 1 }, lebendig = x => x != null && neu[x] > 0;
-      const w = { 'lage/daten/leben': neu, 'lage/daten/tor': { t, nr: b.nr } };
-      if (!neu[t]) w['lage/daten/raus'] = { ...raus, [t]: Object.keys(raus).length };
-      if (ctx.daten.teams.filter(lebendig).length > 1) w['lage/daten/ball'] = { ...anspiel(F, lebendig, jetzt + 1300, PA.PONG_TEMPO * (1 + 0.7 * ctx.vergangen / LIMITE / 1000), t), nr: b.nr + 1 };
-      PA.leitung.aendere(w);
+      // Sollte je kein Ball mehr da sein (zum Beispiel festgeklemmt), gibt es neue
+      const lebendig = x => lebt(ctx, x);
+      if (!baelle(ctx).length && ctx.daten.teams.filter(lebendig).length > 1 && jetzt > (ctx.daten.tor || {}).zeit + 1500)
+        PA.leitung.aendere({ 'lage/daten/satz': ctx.daten.satz + 1, 'lage/daten/baelle': neueBaelle(F, lebendig, jetzt + PAUSE, PA.PONG_TEMPO, ctx.daten.satz + 1, 2) });
     },
 
     spielen(el, ctx) {
@@ -116,7 +153,7 @@
       const buehne = h('div.pong-feld', null, leinwand, text);
       el.append(h('div.pong', null, limite.el, buehne, streifen));
 
-      let s = platz(ctx, wir, ich), gesendet = null, wunsch = null, rahmen, geprueft = 0;
+      let s = platz(ctx, wir, ich), gesendet = null, wunsch = null, rahmen, geprueft = {};
       const br = breite(ctx, wir);
       // Der ganze Streifen steht für die ganze Kante: links im Streifen = links an der Kante
       function bewegen(e) {
@@ -160,14 +197,14 @@
 
       (function bild() {
         rahmen = requestAnimationFrame(bild);
-        const { ball: b, teams } = ctx.daten, jetzt = PA.jetzt();
-        if (!b) return;
+        const { teams } = ctx.daten, jetzt = PA.jetzt(), alle = baelle(ctx);
         if (wunsch != null && lebt(ctx, wir)) s = begrenzen(ctx, wir, ich, s, wunsch);
         // Mein Schläger, meine Entscheidung
-        if (b.nr !== geprueft && b.seite === seite && jetzt >= ankunft(b) && lebt(ctx, wir)) {
-          geprueft = b.nr;
-          if (jetzt < ankunft(b) + GNADE - 100 && trifft(b, s, br)) { const neu = abprall(ctx, F, b, s, br); if (neu) ctx.schreibe('ball', neu); }
-        }
+        alle.forEach(([k, b]) => {
+          if (b.nr === geprueft[k] || b.seite !== seite || jetzt < ankunft(b) || !lebt(ctx, wir)) return;
+          geprueft[k] = b.nr;
+          if (jetzt < ankunft(b) + GNADE - 100 && trifft(b, s, br)) { const neu = abprall(ctx, F, b, s, br); if (neu) ctx.schreibe('baelle/' + k, neu); }
+        });
         griff.style.left = `calc(14px + ${s} * (100% - 28px))`;
 
         g.clearRect(0, 0, B, H); g.lineCap = 'butt';
@@ -188,14 +225,16 @@
           });
           g.lineCap = 'butt';
         });
-        if (teams.filter(t => lebt(ctx, t)).length > 1) { const [x, y] = ballort(b, jetzt); g.fillStyle = '#fff'; g.beginPath(); g.arc(...auf(x, y), BALL * R, 0, 7); g.fill(); }
+        if (teams.filter(t => lebt(ctx, t)).length > 1) alle.forEach(([, b]) => { const [x, y] = ballort(b, jetzt); g.fillStyle = '#fff'; g.beginPath(); g.arc(...auf(x, y), BALL * R, 0, 7); g.fill(); });
       })();
 
       function neu() {
-        const { leben, tor, ball, teams } = ctx.daten, drin = teams.filter(t => lebt(ctx, t));
-        const pause = tor && ball && (ball.nr === tor.nr + 1 && PA.jetzt() < ball.punkte[0][2]);
+        const { leben, tor, teams } = ctx.daten, jetzt = PA.jetzt(), drin = teams.filter(t => lebt(ctx, t)), alle = baelle(ctx);
+        const rest = alle.length ? Math.min(...alle.map(([, b]) => b.punkte[0][2])) - jetzt : 0, pause = tor && alle.length > 1 && alle.every(([, b]) => b.nr % 1000 === 1) && rest > 0;
+        const satz = tor && (leben[tor.t] ? 'Tor bei ' + PA.TEAMS[tor.t].name + '!' : PA.TEAMS[tor.t].name + ' ist raus!');
         text.textContent = drin.length === 1 ? PA.TEAMS[drin[0]].name + ' gewinnt!'
-          : pause ? (leben[tor.t] ? 'Tor bei ' + PA.TEAMS[tor.t].name + '!' : PA.TEAMS[tor.t].name + ' ist raus!')
+          : pause ? satz + '\nZwei Bälle in ' + Math.max(1, Math.ceil(rest / 1000 - 0.2))
+          : tor && jetzt < tor.zeit + 1200 ? satz
           : !lebt(ctx, wir) ? 'Ihr seid raus' : '';
         streifen.classList.toggle('raus', !lebt(ctx, wir));
       }
@@ -215,8 +254,10 @@
 
     // Testspieler laufen dem Ball nach, aber nicht perfekt
     testspieler(ctx, sp) {
-      const t = sp.team, b = ctx.daten.ball, F = feld(ctx), i = ctx.daten.reihenfolge[t].indexOf(sp.id);
-      if (!lebt(ctx, t) || i < 0 || PA.jetzt() < ankunft(b) - 1400) return;
+      const t = sp.team, F = feld(ctx), i = ctx.daten.reihenfolge[t].indexOf(sp.id);
+      // Auf den Ball achten, der als Nächster bei der eigenen Kante ankommt
+      const b = baelle(ctx).map(x => x[1]).filter(b => ankunft(b) > PA.jetzt() - 200).sort((x, y) => (F.seiten[y.seite].team === t) - (F.seiten[x.seite].team === t) || ankunft(x) - ankunft(y))[0];
+      if (!b || !lebt(ctx, t) || i < 0 || PA.jetzt() < ankunft(b) - 1400) return;
       const l = ctx.live(sp.id), s = l ? l.s : startplatz(ctx, t, i), jetzt = PA.jetzt();
       if (l && jetzt - l.zeit < 110) return;
       const n = ctx.daten.reihenfolge[t].length, zustaendig = Math.min(n - 1, Math.floor(b.stelle * n)) === i && F.seiten[b.seite].team === t;

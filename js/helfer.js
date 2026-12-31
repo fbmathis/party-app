@@ -53,10 +53,11 @@ PA.zeitlimite = function (sekunden, ende) {
 };
 
 // Teamname: im Warteraum die Nummer, danach der selbst gewählte Name
-PA.TEAMS.forEach((t, i) => Object.defineProperty(t, 'name', { get() {
-  const R = PA.app && PA.app.raum, n = R && R.lage && R.lage.phase !== 'lobby' && (R.teamnamen || {})[i];
-  return (n && n.trim()) || 'Team ' + (i + 1);
-} }));
+const imSpiel = () => { const R = PA.app && PA.app.raum; return R && R.lage && R.lage.phase !== 'lobby' ? R : null; };
+PA.TEAMS.forEach((t, i) => Object.defineProperties(t, {
+  name: { get() { const n = ((imSpiel() || {}).teamnamen || {})[i]; return (n && n.trim()) || 'Team ' + (i + 1); } },
+  farbe: { get() { const R = imSpiel(); return PA.FARBEN[R ? PA.lies.farbNr(R, i) : i]; } },
+}));
 
 // Alles, was sich aus den Raumdaten ablesen lässt
 PA.lies = {
@@ -86,7 +87,9 @@ PA.lies = {
   // Reichen die restlichen Runden gerade noch für alle Joker, werden sie automatisch gesetzt
   jokerFrei: (R, t) => R.plan.length - R.lage.runde - PA.lies.joker(R, t),   // so viele Runden kann das Team noch warten
   jokerAuto: (R, t) => !R.lage.probe && PA.lies.joker(R, t) > 0 && PA.lies.jokerFrei(R, t) <= 0,
+  // Wird eine Runde wiederholt, bleiben genau die Joker von vorher gesetzt.
   jokerGilt: (R, t) => {
+    if (R.lage.wieder) return !R.lage.probe && (R.lage.jokerFest || []).includes(t);
     if (PA.lies.jokerAuto(R, t)) return true;
     const m = PA.lies.team(R, t).filter(s => !s.test);
     return !R.lage.probe && PA.lies.joker(R, t) > 0 && m.length > 0 && m.every(s => PA.lies.jokerGedrueckt(R, s.id));
@@ -96,6 +99,11 @@ PA.lies = {
     const n = i => ((R.teamnamen || {})[i] || '').trim().toLowerCase(), aktiv = PA.lies.aktiveTeams(R);
     return aktiv.every(i => i === t || (n(i) || 'team ' + (i + 1)) !== n(t));
   },
-  passt: (R, id, t) => { const n = (R.teamnamen || {})[t]; return !!(n && n.trim()) && (R.passt || {})[id] === n; },
+  // Teamfarbe als Nummer in PA.FARBEN, und ob sie sonst niemand hat
+  farbNr: (R, t) => (R.farben || {})[t] ?? t,
+  farbeFrei: (R, t, nr) => PA.lies.aktiveTeams(R).every(i => i === t || PA.lies.farbNr(R, i) !== nr),
+  // Bestätigt wird Name und Farbe zusammen: Ändert sich eines davon, muss man nochmals auf «Passt» tippen
+  passtText: (R, t) => (R.teamnamen || {})[t] + '|' + PA.lies.farbNr(R, t),
+  passt: (R, id, t) => { const n = (R.teamnamen || {})[t]; return !!(n && n.trim()) && (R.passt || {})[id] === PA.lies.passtText(R, t); },
   rangliste: R => PA.lies.aktiveTeams(R).map(t => ({ t, p: PA.lies.punkte(R, t) })).sort((a, b) => b.p - a.p),
 };

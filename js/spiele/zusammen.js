@@ -15,7 +15,7 @@
 
   PA.spiele.kommando = {
     name: 'Kommandozentrale',
-    regel: `Oben steht ein Befehl. Der Knopf dafür ist aber auf dem Handy der anderen Person! Ruft euch die Befehle laut zu und drückt eure eigenen Knöpfe, beide gleichzeitig. Ein falscher Knopf sperrt euer Pult 1 Sekunde. Wer in ${PA.KOMMANDO_ZEIT} Sekunden am meisten schafft, gewinnt.`,
+    regel: `Oben steht ein Befehl. Der Knopf dafür ist aber auf dem Handy der anderen Person! Ruft euch die Befehle laut zu und drückt eure eigenen Knöpfe, beide gleichzeitig. Drückst du falsch, bist du ${PA.KOMMANDO_STRAFE} Sekunden gesperrt und siehst auch deinen Befehl nicht. Wer in ${PA.KOMMANDO_ZEIT} Sekunden am meisten schafft, gewinnt.`,
     vorbereiten(ctx) {
       const kr = {}, pulte = {};
       ctx.teams.forEach(t => {
@@ -43,12 +43,15 @@
         if (gesperrt || vorbei) return;
         if (i === Number(pult.f[n])) { n++; ctx.sende({ n, zeit: jetzt() }); neu(); return; }
         gesperrt = true; brett.classList.add('gesperrt');
-        sperre = setTimeout(() => { gesperrt = false; brett.classList.remove('gesperrt'); }, 1000);
+        sperre = setTimeout(() => { gesperrt = false; brett.classList.remove('gesperrt'); alt = ''; neu(); }, PA.KOMMANDO_STRAFE * 1000);
+        neu();
       }
       function neu() {
         if (vorbei) return;
         const summe = kSumme(ctx, t) - kn(ctx, ctx.ich.id) + n;
         if (PA.jetzt() > ende) { vorbei = true; schluss(flaeche, summe, summe === 1 ? 'Befehl ausgeführt' : 'Befehle ausgeführt'); return; }
+        ruf.parentElement.classList.toggle('falsch', gesperrt);
+        if (gesperrt) { ruf.textContent = 'Falsch!'; wem.textContent = 'Kurz gesperrt'; return; }   // auch der eigene Befehl ist weg
         const b = befehl(ctx, ziel, ziel === ctx.ich.id ? n : kn(ctx, ziel));
         if (b !== alt) { alt = b; ruf.textContent = b; ruf.parentElement.animate([{ transform: 'scale(1.05)' }, { transform: 'scale(1)' }], 180); }
         wem.textContent = ziel === ctx.ich.id ? 'Drücke:' : `Ruf ${ctx.name(ziel)} zu:`;
@@ -81,7 +84,7 @@
     name: 'Balanceakt',
     rolle: { haupt: ['Du bewegst das linke Ende', 'Schieb den Finger hoch und runter. {p} hat das rechte Ende.'],
       andere: ['Du bewegst das rechte Ende', 'Schieb den Finger hoch und runter. {p} hat das linke Ende.'] },
-    regel: `Auf einem Brett rollt eine Kugel. Eine Person hebt und senkt das linke Ende, die andere das rechte. Rollt die Kugel zusammen zu den Sternen. Fällt sie herunter, verliert ihr etwas Zeit. Wer in ${PA.BALANCE_ZEIT} Sekunden am meisten Sterne sammelt, gewinnt.`,
+    regel: `Auf einem Brett rollt eine Kugel. Eine Person hebt und senkt das linke Ende, die andere das rechte. Rollt die Kugel zusammen zu den Sternen. Fällt sie herunter, müsst ihr 3 Sekunden warten. Wer in ${PA.BALANCE_ZEIT} Sekunden am meisten Sterne sammelt, gewinnt.`,
     vorbereiten() {
       const s = [[50, 46]];
       while (s.length < 60) { const p = [Math.round(PA.zufall(20, 80)), Math.round(PA.zufall(20, 94))], l = s[s.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 24) s.push(p); }
@@ -100,7 +103,7 @@
       el.append(flaeche);
 
       const a0 = ctx.live(A) || {}, b0 = ctx.live(B) || {};
-      let yl = a0.y ?? 62, yr = (beide ? a0.b : b0.y) ?? 62, x = a0.x ?? 50, v = 0, n = a0.n || 0, zeit = a0.zeit || 0, fall = 0, tief = 0, alt = performance.now(), rahmen, gesendet = '', vorbei = false;
+      let yl = a0.y ?? 62, yr = (beide ? a0.b : b0.y) ?? 62, x = a0.x ?? 50, v = 0, n = a0.n || 0, zeit = a0.zeit || 0, fall = 0, fallEnde = 0, tief = 0, alt = performance.now(), rahmen, gesendet = '', vorbei = false;
       const finger = new Map(), klemme = y => Math.max(OBEN, Math.min(UNTEN, y));
       flaeche.addEventListener('pointerdown', e => { e.preventDefault(); flaeche.setPointerCapture(e.pointerId); const links = beide ? e.clientX < innerWidth / 2 : istA; finger.set(e.pointerId, { y: e.clientY, links }); });
       flaeche.addEventListener('pointermove', e => {
@@ -111,7 +114,7 @@
       ['pointerup', 'pointercancel'].forEach(k => flaeche.addEventListener(k, e => finger.delete(e.pointerId)));
       const rund = z => Math.round(z * 10) / 10;
       const takt = (istA || istB) && setInterval(() => {
-        const w = istA ? { x: rund(x), y: rund(yl), n, f: fall ? 1 : 0, zeit, ...(beide ? { b: rund(yr) } : {}) } : { y: rund(yr) }, k = JSON.stringify(w);
+        const w = istA ? { x: rund(x), y: rund(yl), n, f: fall ? fallEnde : 0, zeit, ...(beide ? { b: rund(yr) } : {}) } : { y: rund(yr) }, k = JSON.stringify(w);
         if (k !== gesendet && !vorbei) { gesendet = k; ctx.sende(w); }
       }, 80);
       const hoehe = px => yl + (yr - yl) * (px - LINKS) / (RECHTS - LINKS);
@@ -119,7 +122,7 @@
         if (fall) { tief += 130 * dt; if (zeitpunkt > fall) { fall = 0; tief = 0; x = 50; v = 0; } return; }
         const steigung = (yr - yl) / (RECHTS - LINKS);
         v = (v + 105 * steigung / Math.hypot(1, steigung) * dt) * Math.exp(-0.7 * dt); x += v * dt;
-        if (x < LINKS - 3 || x > RECHTS + 3) { fall = zeitpunkt + 1200; if (navigator.vibrate) navigator.vibrate(90); return; }
+        if (x < LINKS - 3 || x > RECHTS + 3) { fall = zeitpunkt + PA.BALANCE_STRAFE * 1000; fallEnde = Math.round(jetzt() + PA.BALANCE_STRAFE * 1000); if (navigator.vibrate) navigator.vibrate(90); return; }
         const s = ctx.daten.sterne[n % ctx.daten.sterne.length];
         if (Math.hypot(x - s[0], hoehe(x) - 6 - s[1]) < 9) { n++; zeit = jetzt(); }
       }
@@ -140,6 +143,9 @@
       function neu() {
         if (vorbei) return;
         if (PA.jetzt() > ende) { vorbei = true; const m = istA ? n : bN(ctx, t); schluss(flaeche, m, m === 1 ? 'Stern gesammelt' : 'Sterne gesammelt'); return; }
+        const f = istA ? (fall ? fallEnde : 0) : (ctx.live(A) || {}).f;
+        text.classList.toggle('sturz', !!f);
+        if (f) { text.textContent = 'Heruntergefallen! ' + Math.max(1, Math.min(3, Math.ceil((f - PA.jetzt()) / 1000))); return; }
         text.textContent = (n === 1 ? '1 Stern' : n + ' Sterne') + ', ' + (beide ? 'du bewegst beide Enden' : istA ? 'du bewegst links' : istB ? 'du bewegst rechts' : 'hilf mit Zurufen');
       }
       neu();
@@ -163,7 +169,7 @@
   // ==================== Turmbau ====================
   // Wer dran ist, lässt fallen und schreibt danach den ganzen Turm in seinen eigenen Stand.
   // Es gilt immer der Stand mit den meisten Blöcken.
-  const BODEN = [26, 48], TURM_ZEIT = 60;
+  const BODEN = [26, 48], TURM_ZEIT = PA.TURM_ZEIT;
   const bauer = (ctx, t) => { const e = echte(ctx, t); return (e.length ? e : ctx.mitglieder(t)).map(s => s.id).sort(); };
   const turm = (ctx, t) => ctx.mitglieder(t).map(s => ctx.live(s.id)).filter(l => l && l.b).sort((a, b) => b.k - a.k)[0] || { k: 0, b: [BODEN.join()], t0: ctx.start, erst: true };
   const lesen = b => b.split(',').map(Number);
@@ -261,12 +267,24 @@
       andere: ['Du beschreibst das Muster', 'Sag {p}, welche Farbe auf welches Feld kommt.'] },
     regel: `Eine Person sieht ein Muster aus farbigen Feldern und beschreibt es. Die andere baut es nach. Wer beschreibt, sieht live mit und kann korrigieren. Stimmt alles, kommt sofort das nächste. Wer zuerst ${STUFEN.length} Muster schafft, gewinnt. Nicht aufs andere Handy schauen!`,
     vorbereiten(ctx) {
-      const basis = STUFEN.map(([n, felder]) => { const p = PA.mischen(Array.from({ length: n * n }, (_, i) => i)).slice(0, felder), z = Array(n * n).fill(-1); p.forEach((i, k) => { z[i] = k < 4 ? k : Math.floor(Math.random() * 4); }); return z; });
-      // Alle Teams haben gleich schwierige Muster, aber gespiegelt und mit anderen Farben
-      const muster = {};
-      ctx.teams.forEach((t, k) => {
-        const f = PA.mischen([0, 1, 2, 3]);
-        muster[t] = basis.map((z, s) => { const n = STUFEN[s][0]; return Array.from({ length: n * n }, (_, i) => { const x = i % n, y = Math.floor(i / n), c = z[(k & 1 ? n - 1 - x : x) + (k & 2 ? n - 1 - y : y) * n]; return c < 0 ? '-' : f[c]; }).join(''); });
+      // Alle Teams haben gleich schwierige Muster: gespiegelt, gedreht und mit anderen Farben.
+      // Die Form wird so gewählt, dass sie bei keinen zwei Teams gleich aussieht.
+      const muster = {}; ctx.teams.forEach(t => { muster[t] = []; });
+      const farben = [];                          // für jedes Team eine andere Zuordnung
+      while (farben.length < ctx.teams.length) { const f = PA.mischen([0, 1, 2, 3]).join(''); if (!farben.includes(f)) farben.push(f); }
+      STUFEN.forEach(([n, felder]) => {
+        let alle;
+        do {
+          const z = Array(n * n).fill(-1);
+          PA.mischen(Array.from({ length: n * n }, (_, i) => i)).slice(0, felder).forEach((p, k) => { z[p] = k < 4 ? k : Math.floor(Math.random() * 4); });
+          alle = ctx.teams.map((t, k) => Array.from({ length: n * n }, (_, i) => {
+            let x = i % n, y = Math.floor(i / n);
+            if (k & 4) [x, y] = [y, x];
+            const c = z[(k & 1 ? n - 1 - x : x) + (k & 2 ? n - 1 - y : y) * n];
+            return c < 0 ? '-' : farben[k][c];
+          }).join(''));
+        } while (new Set(alle.map(m => m.replace(/\d/g, 'x'))).size < alle.length);
+        ctx.teams.forEach((t, k) => { muster[t].push(alle[k]); });
       });
       return { muster };
     },

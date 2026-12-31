@@ -19,18 +19,42 @@ PA.ansichten = (function () {
       fehler.textContent = '';
       try { await f(n); } catch (e) { fehler.textContent = e.message; }
     };
-    const beitreten = versuch(n => PA.app.beitreten(raum.value.trim().toUpperCase(), n));
+    const beitreten = versuch(async n => {
+      const code = raum.value.trim().toUpperCase(), r = await PA.app.beitreten(code, n);
+      if (r && r.doppelt) bistDuDas(code, n, r.doppelt, versuch);
+    });
     return h('main.start', null,
-      h('div.titel', null, PA.TEAMS.map((t, i) => h('span', { stil: farbe(i) }, ['Neu', 'jahrs-', 'Olym', 'pia', 'de'][i]))),
+      h('div.titel', null, PA.TEAMS.map((t, i) => h('span', { stil: { background: PA.FARBEN[i] } }, ['Neu', 'jahrs-', 'Olym', 'pia', 'de'][i]))),
       h('form.start-form', { onsubmit: e => { e.preventDefault(); if (raum.value) beitreten(); } },
         h('label', { for: 'name' }, 'Dein Name'), name,
         h('label', { for: 'raum' }, 'Raum-Code'), raum,
         h('button.knopf', { type: 'submit' }, 'Beitreten'),
         fehler),
-      h('div.oder', null, h('p', null, 'Noch kein Raum offen?'), knopf('Neuen Raum eröffnen', versuch(n => PA.app.eroeffnen(n)), 'leise'), knopf('So funktioniert es', anleitung, 'leise')),
+      h('div.oder', null, h('p', null, 'Noch kein Raum offen?'), knopf('Neuen Raum eröffnen', versuch(n => pinFragen({ titel: 'Deine Leitungs-PIN', text: 'Wähle vier Ziffern und merke sie dir. Fliegst du einmal raus, bekommst du damit die Leitung zurück, auch auf einem anderen Gerät.', ok: 'Raum eröffnen', wert: PA.app.pin(), tun: pin => PA.app.eroeffnen(n, pin) })), 'leise'), knopf('So funktioniert es', anleitung, 'leise')),
       PA.datenbank.art === 'test' && h('p.testhinweis', null, 'Testmodus: Die Handys sind noch nicht verbunden. Du kannst aber alleine mit Testspielern ausprobieren.'));
   }
 
+  // Vier Ziffern eingeben. tun(pin) darf einen Fehler werfen, er wird dann angezeigt.
+  function pinFragen({ titel, text, ok, wert, tun }) {
+    const feld = h('input.pin', { type: 'text', inputmode: 'numeric', maxlength: 4, autocomplete: 'off', placeholder: '0000', 'aria-label': 'PIN', value: wert || '' }), fehler = h('p.pin-fehler', { role: 'alert' });
+    const dlg = h('dialog.menue', { onclose: () => dlg.remove() });
+    const los = async e => {
+      e.preventDefault();
+      if (!/^\d{4}$/.test(feld.value)) { fehler.textContent = 'Die PIN hat vier Ziffern.'; feld.focus(); return; }
+      try { await tun(feld.value); dlg.close(); } catch (f) { fehler.textContent = f.message; }
+    };
+    dlg.append(h('form.pin-form', { onsubmit: los }, h('h2', null, titel), h('p', null, text), feld, fehler, h('button.knopf', { type: 'submit' }, ok), knopf('Abbrechen', () => dlg.close(), 'leise')));
+    document.body.append(dlg); dlg.showModal();
+  }
+  const leitungKnopf = R => R.pin && R.leitung !== PA.app.id && knopf('Ich bin die Spielleitung', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    pinFragen({ titel: 'Leitung übernehmen', text: 'Gib die PIN ein, die beim Eröffnen des Raums gewählt wurde.', ok: 'Leitung übernehmen', tun: PA.app.leitungUebernehmen }); }, 'leise');
+  // Jemand tritt mit einem Namen bei, den es im Raum schon gibt
+  function bistDuDas(code, name, wer, versuch) {
+    const dlg = h('dialog.menue', { onclose: () => dlg.remove() }), tun = als => () => { dlg.close(); versuch(() => PA.app.beitreten(code, name, als))(); };
+    dlg.append(h('h2', null, `Bist du das?`), h('p', null, `${wer.name} ist schon im Raum` + (wer.online ? '.' : ' und gerade offline.')),
+      knopf(`Ja, ich bin ${wer.name}`, tun(wer.id)), knopf('Nein, ich bin jemand anderes', tun('neu'), 'leise'));
+    document.body.append(dlg); dlg.showModal();
+  }
   function qr(link) {
     const q = qrcode(0, 'M'); q.addData(link); q.make();
     const el = h('div.qr', { role: 'img', 'aria-label': 'QR-Code zum Beitreten' });
@@ -71,7 +95,8 @@ PA.ansichten = (function () {
           h('div.reihe', null, knopf('Ein Spiel testen', spielWaehlen, 'leise'), knopf('Spiele auswählen', spieleAuswaehlen, 'leise')),
           h('div.reihe', null, [['Kurz', 1], ['Lang', 2]].map(([wort, n]) => h('button.knopf.start-knopf', { type: 'button', onclick: () => starten(n) },
             wort + ' starten', h('small', null, PA.leitung.gewaehlt(R).length * n + ' Runden')))))
-        : h('p.warten', null, leitungName(R) + ' teilt die Teams ein und startet das Spiel. Eure Teamnamen wählt ihr danach.'),
+        : h('p.warten', null, leitungName(R) + ' teilt die Teams ein und startet das Spiel. Name und Farbe eures Teams wählt ihr danach.'),
+      !leite && leitungKnopf(R),
       knopf('So funktioniert es', anleitung, 'leise'));
   }
 
@@ -124,7 +149,7 @@ PA.ansichten = (function () {
       abschnitt('Worum es geht', p('Ihr spielt in Zweierteams gegeneinander, jeder auf dem eigenen Handy. In jeder Runde spielen alle Teams gleichzeitig. Wer am Schluss am meisten Punkte hat, gewinnt die Olympiade.')),
       abschnitt('Der Ablauf', h('ol.schritte', null,
         h('li', null, 'Eine Person eröffnet einen Raum und ist die Spielleitung. Alle anderen scannen den QR-Code oder geben den Raum-Code ein.'),
-        h('li', null, 'Die Spielleitung teilt die Teams ein oder lost sie aus. Danach gebt ihr eurem Team einen Namen. Beide schreiben im selben Feld, und beide müssen ihn bestätigen.'),
+        h('li', null, 'Die Spielleitung teilt die Teams ein oder lost sie aus. Danach wählt ihr Name und Farbe eures Teams. Beide schreiben im selben Feld, und beide müssen es bestätigen.'),
         h('li', null, `Es gibt ${anzahl} Spiele, die Spielleitung wählt aus, welche dabei sind. «Kurz» spielt jedes einmal, «Lang» jedes zweimal.`),
         h('li', null, 'Vor jeder Runde steht die Regel auf dem Handy. Tippt auf «Ich bin bereit», dann geht es los.'),
         h('li', null, 'Bei manchen Spielen habt ihr im Team verschiedene Aufgaben. Die App lost aus, wer was macht, und vor dem Start steht auf deinem Handy, was du tun musst.'),
@@ -138,8 +163,10 @@ PA.ansichten = (function () {
         p('Die anderen sehen erst im Countdown, wer einen Joker gesetzt hat. In Testrunden gibt es keinen.')),
       abschnitt('Trinken', p('Nach jedem Spiel trinkt das letzte Team. Das erste Team bestimmt, welches Team auch noch trinken muss.'),
         p('Mit Joker geht es um mehr: Werdet ihr Erste, bestimmt ihr zwei Teams. Werdet ihr Letzte, trinkt ihr doppelt.'), p('In Testrunden trinkt niemand. Es muss kein Alkohol sein.')),
-      abschnitt('Für die Spielleitung', p('Dein Handy führt durch den Abend. Ziehe im Warteraum die Namen in die Teams oder lose sie aus. Im Menü kannst du eine Runde überspringen oder das Spiel abbrechen. Fällt dein Handy aus, springt automatisch ein anderes ein. Sobald du wieder da bist, leitest wieder du.')),
-      abschnitt('Alle Spiele', Object.entries(PA.spiele).map(([id, s]) => h('details', null, h('summary', null, s.name), h('div.regelblock', null, vorschau(id), p(s.regel))))),
+      abschnitt('Für die Spielleitung', p('Dein Handy führt durch den Abend. Ziehe im Warteraum die Namen in die Teams oder lose sie aus. Im Menü kannst du eine Runde überspringen oder das Spiel abbrechen.'),
+        p('Hat etwas nicht geklappt? Während eines Spiels unterbrichst du es mit dem Pause-Knopf oben rechts (zweimal tippen). Bei der Rangliste kannst du das Spiel wiederholen, bis du auf «Weiter» tippst. Die Punkte aus dem alten Versuch zählen dann nicht.'),
+        p('Fällt dein Handy aus, springt automatisch ein anderes ein. Sobald du wieder da bist, leitest wieder du. Auf einem anderen Gerät tippst du auf «Ich bin die Spielleitung» und gibst deine PIN ein.')),
+      abschnitt('Alle Spiele', Object.entries(PA.spiele).map(([id, s]) => h('details', null, h('summary', null, s.name), h('div.regelblock', null, vorschau(id), regeltext(s))))),
       h('div.dialogfuss', null, zu()));
     document.body.append(dlg); dlg.showModal(); dlg.scrollTop = 0;
   }
@@ -175,7 +202,7 @@ PA.ansichten = (function () {
       h('button.menueknopf', { type: 'button', onclick: menue }, 'Menü'));
   }
   function rundeText(R) {
-    return h('p.runde', null, `Runde ${R.lage.runde + 1} von ${R.plan.length}` + (R.lage.probe ? ', Testrunde' : ''));
+    return h('p.runde', null, `Runde ${R.lage.runde + 1} von ${R.plan.length}` + (R.lage.probe ? ', Testrunde' : R.lage.wieder ? ', Wiederholung' : ''));
   }
 
   // ---------- Vor der Runde ----------
@@ -188,6 +215,8 @@ PA.ansichten = (function () {
       document.body.append(dlg); dlg.showModal();
     } }, bilder());
   }
+  // Regel, dazu wenn nötig ein Beispiel und ein fetter Hinweis
+  const regeltext = s => [h('p.regel', null, s.regel), s.beispiel && s.beispiel(), s.wichtig && h('p.wichtig', null, s.wichtig)];
   // Schon im Warteraum laden, damit die Bilder später sofort da sind
   let geladen = false;
   function bilderLaden() { if (!geladen) { geladen = true; Object.keys(PA.spiele).flatMap(bildpfade).forEach(p => { new Image().src = p; }); } }
@@ -202,17 +231,20 @@ PA.ansichten = (function () {
     const passt = knopf('Passt', () => {
       const R = PA.app.raum;
       if (!feld.value.trim()) { hinweis.textContent = 'Schreibt zuerst einen Namen.'; feld.focus(); return; }
-      if (!L.nameFrei(R, t)) return;
-      feld.blur(); PA.leitung.setze('passt/' + ich.id, feld.value);
+      if (!L.nameFrei(R, t) || !L.farbeFrei(R, t, L.farbNr(R, t))) return;
+      feld.blur(); PA.leitung.setze('passt/' + ich.id, L.passtText(R, t));
     });
+    const toepfe = PA.FARBEN.map((f, i) => h('button', { type: 'button', 'aria-label': PA.FARBNAMEN[i], stil: { background: f }, onclick: () => { const R = PA.app.raum; if (L.farbeFrei(R, t, i)) PA.leitung.setze('farben/' + t, i); } }));
     const hinweis = h('p.tauf-hinweis', { role: 'status' }), leute = h('ul.tauf-leute'), warten = h('p.warten'), trotzdem = knopf('Trotzdem weiter', PA.leitung.vorstellen, 'leise');
-    const el = h('main.taufe', { stil: farbe(t ?? 0) }, h('header.kopf', null, h('button.menueknopf', { type: 'button', onclick: menue }, 'Menü')),
-      h('div.mitte', null, h('h1', null, 'Wie heisst euer Team?'), feld, hinweis, leute), h('div.fuss', null, passt, warten, trotzdem));
+    const el = h('main.taufe', null, h('header.kopf', null, h('button.menueknopf', { type: 'button', onclick: menue }, 'Menü')),
+      h('div.mitte', null, h('h1', null, 'Wie heisst euer Team?'), feld, hinweis, h('p.farb-titel', null, 'Eure Farbe'), h('div.farbwahl', null, toepfe), leute), h('div.fuss', null, passt, warten, trotzdem));
     function neu() {
-      const R = PA.app.raum, name = (R.teamnamen || {})[t] || '', frei = L.nameFrei(R, t), ja = L.passt(R, ich.id, t) && frei;
+      const R = PA.app.raum, name = (R.teamnamen || {})[t] || '', nr = L.farbNr(R, t), nameFrei = L.nameFrei(R, t), frei = nameFrei && L.farbeFrei(R, t, nr), ja = L.passt(R, ich.id, t) && frei;
+      el.style.background = PA.FARBEN[nr];
+      toepfe.forEach((b, i) => { b.setAttribute('aria-pressed', String(i === nr)); b.disabled = !L.farbeFrei(R, t, i); });
       if (feld.value !== name) { const am = feld.selectionStart; feld.value = name; if (document.activeElement === feld) feld.setSelectionRange(Math.min(am, name.length), Math.min(am, name.length)); }
       const partner = L.team(R, t).filter(s => s.id !== ich.id && !s.test);
-      hinweis.textContent = name.trim() && !frei ? 'Diesen Namen hat schon ein anderes Team.' : partner.length ? 'Ihr schreibt beide im selben Feld.' : '';
+      hinweis.textContent = name.trim() && !nameFrei ? 'Diesen Namen hat schon ein anderes Team.' : !frei ? 'Diese Farbe hat schon ein anderes Team.' : partner.length ? 'Ihr schreibt beide im selben Feld.' : '';
       leute.replaceChildren(...L.team(R, t).filter(s => !s.test).map(s => h('li' + (L.passt(R, s.id, t) && frei ? '.ja' : ''), null, h('b', null, s.name), h('span', null, L.passt(R, s.id, t) && frei ? 'passt' : 'noch nicht bestätigt'))));
       passt.textContent = ja ? 'Du hast bestätigt' : 'Passt'; passt.disabled = ja || (!!name.trim() && !frei);
       const fehlt = PA.leitung.namenFehlen(R);
@@ -230,6 +262,7 @@ PA.ansichten = (function () {
   function jokerKnopf(R, ich) {
     const t = ich.team, n = t == null ? 0 : L.joker(R, t);
     if (!n || R.lage.probe) return null;
+    if (R.lage.wieder) return L.jokerGilt(R, t) ? h('p.joker-fest', null, 'Ihr spielt doppelt!', h('small', null, 'Euer Joker bleibt gesetzt')) : null;
     if (L.jokerAuto(R, t)) return h('p.joker-fest', null, 'Ihr spielt doppelt!', h('small', null, 'Joker automatisch gesetzt'));
     const letzte = L.jokerFrei(R, t) === 1;       // ab der nächsten Runde setzt die App sie selbst
     const meiner = L.jokerGedrueckt(R, ich.id), andere = L.team(R, t).filter(s => s.id !== ich.id && !s.test), wollen = andere.filter(s => L.jokerGedrueckt(R, s.id)), gilt = L.jokerGilt(R, t);
@@ -250,7 +283,7 @@ PA.ansichten = (function () {
   function intro(R) {
     const ich = PA.app.ich(), spiel = PA.spiele[L.runde(R).spiel], runde = R.lage.runde, bereit = L.bereit(R, ich.id), warten = PA.leitung.wartenAuf(R);
     return h('main.intro', { stil: farbe(ich.team ?? 0) }, kopf(R),
-      h('div.mitte', null, rundeText(R), h('h1' + (Math.max(...spiel.name.split(' ').map(w => w.length)) > 14 ? '.lang' : ''), null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('div.regelblock', null, vorschau(L.runde(R).spiel), h('p.regel', null, spiel.regel))),
+      h('div.mitte', null, rundeText(R), h('h1' + (Math.max(...spiel.name.split(' ').map(w => w.length)) > 14 ? '.lang' : ''), null, spiel.name), R.lage.probe && h('p.probe', null, 'Testrunde: Die Punkte zählen nicht.'), h('div.regelblock', null, vorschau(L.runde(R).spiel), regeltext(spiel))),
       h('div.fuss', null,
         spiel.rolle && ich.team != null && rollenText(R, ich, spiel, true),
         ich.team != null && (bereit ? h('p.ok', null, 'Du bist bereit.') : knopf('Ich bin bereit', () => PA.leitung.setze('bereit/' + ich.id, runde))),
@@ -271,6 +304,37 @@ PA.ansichten = (function () {
     zeige();
     const uhr = setInterval(zeige, 100);
     return { el, stopp: () => clearInterval(uhr) };
+  }
+
+  // ---------- Unterbrechen ----------
+  // Heikle Knöpfe brauchen einen zweiten Tipp
+  function zweimal(text, f, art = 'leise') {
+    let einmal = 0;
+    const k = knopf(text, () => {
+      if (einmal) { clearTimeout(einmal); f(); return; }
+      k.textContent = 'Sicher? Nochmals tippen'; einmal = setTimeout(() => { einmal = 0; k.textContent = text; }, 3000);
+    }, art);
+    return k;
+  }
+  // Kleiner Knopf oben rechts, nur auf dem Handy der Leitung. Der erste Tipp macht ihn gross, erst der zweite unterbricht.
+  function pauseKnopf() {
+    let seit = 0, uhr;
+    const halt = e => { e.preventDefault(); e.stopPropagation(); };
+    const k = h('button.pauseknopf', { type: 'button', 'aria-label': 'Spiel unterbrechen', onpointerup: halt, onpointerdown: e => {
+      halt(e);
+      const jetzt = performance.now();
+      if (seit && jetzt - seit > 250) { clearTimeout(uhr); PA.leitung.unterbrechen(); return; }
+      if (seit) return;
+      seit = jetzt; k.classList.add('offen');
+      uhr = setTimeout(() => { seit = 0; k.classList.remove('offen'); }, 2500);
+    } }, h('i'), h('span', null, 'Unterbrechen?'));
+    return k;
+  }
+  function pause(R) {
+    const leite = R.leitung === PA.app.id;
+    return h('main.pause', { stil: farbe(PA.app.ich().team ?? 0) }, kopf(R),
+      h('div.mitte', null, rundeText(R), h('h1', null, 'Spiel unterbrochen'), h('p.regel', null, `${PA.spiele[L.runde(R).spiel].name} zählt so nicht. ` + (leite ? 'Du kannst es neu starten, dann müssen alle nochmals bereit sein.' : leitungName(R) + ' entscheidet, wie es weitergeht.'))),
+      leite && h('div.fuss', null, knopf('Neu starten', PA.leitung.wiederholen), zweimal('Runde überspringen', PA.leitung.weiter)));
   }
 
   // ---------- Resultat ----------
@@ -358,13 +422,42 @@ PA.ansichten = (function () {
         R.leitung === ich.id ? h('div.reihe.probe-knoepfe', null, knopf('Nochmals testen', () => PA.leitung.nochmals(true), 'leise'), knopf('Jetzt zählt es', () => PA.leitung.nochmals(false)))
           : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.'))
       : h('div.tafel', null, trinken(r, ich), h('h2.rang-titel', null, 'Rangliste'), wachsend(R, r.plus || {}),
-        R.leitung === ich.id ? knopf(R.lage.runde + 1 < R.plan.length ? 'Weiter' : 'Zur Siegerehrung', PA.leitung.weiter)
+        R.leitung === ich.id ? h('div.reihe.probe-knoepfe', null, zweimal('Spiel wiederholen', PA.leitung.wiederholen), knopf(R.lage.runde + 1 < R.plan.length ? 'Weiter' : 'Zur Siegerehrung', PA.leitung.weiter))
           : h('p.warten', null, 'Weiter geht es, sobald ' + leitungName(R) + ' tippt.')));
+  }
+
+  // Konfetti: zwei Salven von unten, danach rieselt es noch eine Weile
+  let fest = { seit: null, beginn: 0 };           // läuft weiter, falls der Bildschirm neu gebaut wird
+  function konfetti(R) {
+    const c = h('canvas.konfetti', { 'aria-hidden': 'true' });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return c;
+    if (fest.seit !== R.lage.seit) fest = { seit: R.lage.seit, beginn: performance.now() };
+    const g = c.getContext('2d'), teile = [];
+    let alt = performance.now(), salven = 0, vorrat = 0;
+    const neu = (x, y, vx, vy) => teile.push({ x, y, vx, vy, b: PA.zufall(7, 12), h: PA.zufall(10, 17), w: PA.zufall(0, 6), dw: PA.zufall(-7, 7), k: PA.zufall(0, 6), dk: PA.zufall(4, 10), f: PA.FARBEN[Math.floor(Math.random() * PA.FARBEN.length)] });
+    function bild() {
+      if (!c.isConnected && performance.now() - fest.beginn > 500) return;
+      const nun = performance.now(), dt = Math.min(0.05, (nun - alt) / 1000), zeit = (nun - fest.beginn) / 1000, B = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+      alt = nun;
+      if (c.width !== Math.round(B * d) || c.height !== Math.round(H * d)) { c.width = Math.round(B * d); c.height = Math.round(H * d); }
+      while (salven < 3 && zeit > 0.2 + salven * 0.9) { salven++; if (zeit < 4) for (let i = 0; i < 45; i++) [[0, 1], [B, -1]].forEach(([x, r]) => neu(x, H * 0.75, r * PA.zufall(0.15, 1.1) * B, -PA.zufall(0.6, 1.5) * H)); }
+      if (zeit < 14) { vorrat += dt * 26; while (vorrat > 1) { vorrat--; neu(PA.zufall(0, B), -20, PA.zufall(-30, 30), PA.zufall(60, 140)); } }
+      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, B, H);
+      for (let i = teile.length - 1; i >= 0; i--) {
+        const p = teile[i];
+        p.vx *= Math.exp(-1.4 * dt); p.vy += (p.vy < 0 ? H * 1.3 : 420) * dt; p.vy = Math.min(p.vy, 190); p.x += (p.vx + Math.sin(p.k) * 26) * dt; p.y += p.vy * dt; p.w += p.dw * dt; p.k += p.dk * dt;
+        if (p.y > H + 30) { teile.splice(i, 1); continue; }
+        g.save(); g.translate(p.x, p.y); g.rotate(p.w); g.scale(1, Math.cos(p.k)); g.fillStyle = p.f; g.fillRect(-p.b / 2, -p.h / 2, p.b, p.h); g.strokeStyle = 'rgba(27,31,75,.25)'; g.lineWidth = 1; g.strokeRect(-p.b / 2, -p.h / 2, p.b, p.h); g.restore();
+      }
+      if (teile.length || zeit < 14) requestAnimationFrame(bild);
+    }
+    requestAnimationFrame(bild);
+    return c;
   }
 
   function ende(R) {
     const l = L.rangliste(R), beste = l.filter(x => x.p === l[0].p);
-    return h('main.resultat.ende', { stil: farbe(l[0].t) }, kopf(R),
+    return h('main.resultat.ende', { stil: farbe(l[0].t) }, konfetti(R), kopf(R),
       h('div.mitte', null, h('p', null, 'Die Olympiade gewinnt'), h('h1', null, PA.aufzaehlen(beste.map(x => team(x.t).name))),
         h('p.wer', null, 'Bravo ' + PA.aufzaehlen(beste.flatMap(x => L.team(R, x.t).map(s => s.name))) + '!')),
       h('div.tafel', null, h('h2', null, 'Schlussrangliste'), rangliste(R),
@@ -373,17 +466,17 @@ PA.ansichten = (function () {
 
   // ---------- Menü ----------
   function menue() {
-    const R = PA.app.raum, leite = R.leitung === PA.app.id, laeuft = ['intro', 'spiel', 'resultat'].includes(R.lage.phase);
+    const R = PA.app.raum, leite = R.leitung === PA.app.id, laeuft = ['intro', 'spiel', 'pause', 'resultat'].includes(R.lage.phase);
     const dlg = h('dialog.menue', { onclose: () => dlg.remove() });
     const tun = f => () => { dlg.close(); f(); };
-    // Heikle Aktionen brauchen einen zweiten Tipp
-    const sicher = (text, f) => { let einmal = false; return knopf(text, e => { if (einmal) return tun(f)(); einmal = true; e.currentTarget.textContent = 'Sicher? Nochmals tippen'; }, 'leise'); };
+    const sicher = (text, f) => zweimal(text, tun(f));
     dlg.append(
       h('p.code', null, PA.app.code), qr(PA.app.link()),
       h('p', null, (leite ? 'Du leitest das Spiel' : leitungName(R) + ' leitet das Spiel') + (R.chef && R.chef !== R.leitung && R.spieler[R.chef] ? ', bis ' + R.spieler[R.chef].name + ' zurück ist.' : '.')),
       leite && laeuft && R.plan.length > 1 ? knopf('Spiele auswählen', tun(spieleAuswaehlen), 'leise') : '',
       leite && laeuft ? sicher('Runde überspringen', PA.leitung.weiter) : '',
       leite ? sicher('Spiel abbrechen', () => PA.leitung.setze('lage', { phase: 'lobby', runde: -1 })) : '',
+      leitungKnopf(R) || '',
       knopf('So funktioniert es', tun(anleitung), 'leise'),
       sicher('Raum verlassen', PA.app.verlassen),
       knopf('Schliessen', () => dlg.close()));
@@ -391,5 +484,5 @@ PA.ansichten = (function () {
     dlg.showModal();
   }
 
-  return { menue, start, lobby, taufe, vorstellung, intro, countdown, namen, resultat, ende };
+  return { menue, start, lobby, taufe, vorstellung, intro, countdown, pause, pauseKnopf, namen, resultat, ende };
 })();

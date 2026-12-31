@@ -1,21 +1,17 @@
-// RENNAUTO: Jedes Team treibt sein Auto auf der 8er-Strecke an. Jeder Tipp zählt.
+// RENNAUTO: Jedes Team treibt sein Auto über eine lange Runde an. Jeder Tipp zählt.
 (function () {
   const { h } = PA;
-  const LIMITE = 90, NACHLAUF = 15000;            // Sekunden im Ganzen, Millisekunden nach dem ersten Ziel
-  const STRECKE = 'M150 210C190 170 265 150 265 95C265 45 215 20 150 20C85 20 35 45 35 95C35 150 110 170 150 210C190 250 265 270 265 325C265 375 215 400 150 400C85 400 35 375 35 325C35 270 110 250 150 210Z';
-  const ziel = () => PA.RENNEN_RUNDEN * PA.RENNEN_TIPPS;   // pro Person
+  const LIMITE = PA.RENNEN_ZEIT;
+  const STRECKE = 'M32 330V62A37 37 0 0 1 69 25H231A37 37 0 0 1 231 99H132A37 37 0 0 0 132 173H231A37 37 0 0 1 231 247H132A37 37 0 0 0 132 321H231A37 37 0 0 1 231 395H69A37 37 0 0 1 32 358Z';
+  const ziel = () => PA.RENNEN_TIPPS;   // pro Person
   const tipps = (ctx, id) => (ctx.live(id) || {}).n || 0;
   const stand = (ctx, t) => PA.schnitt(ctx.mitglieder(t).map(s => tipps(ctx, s.id)));
   const zielzeit = (ctx, t) => stand(ctx, t) < ziel() ? null : Math.max(...ctx.mitglieder(t).map(s => (ctx.live(s.id) || {}).zeit || 0));
-  // Wann ist spätestens Schluss?
-  const ende = ctx => {
-    const erster = Math.min(...ctx.teams.map(t => zielzeit(ctx, t) || Infinity));
-    return Math.min(ctx.start + LIMITE * 1000, erster + NACHLAUF);
-  };
+  const ende = ctx => ctx.start + LIMITE * 1000;
 
   PA.spiele.rennen = {
     name: 'Rennauto',
-    regel: `Tippt so schnell ihr könnt auf den Bildschirm, alle Finger sind erlaubt. Jeder Tipp treibt euer Auto an, die Tipps von euch beiden zählen zusammen. Wer zuerst ${PA.RENNEN_RUNDEN} Runden geschafft hat, gewinnt.`,
+    regel: `Tippt so schnell ihr könnt auf den Bildschirm, alle Finger sind erlaubt. Jeder Tipp treibt euer Auto an, die Tipps von euch beiden zählen zusammen. Es ist nur eine Runde, aber eine lange. Wer zuerst im Ziel ist, gewinnt.`,
     vorbereiten: () => ({}),
 
     spielen(el, ctx) {
@@ -27,7 +23,7 @@
       const flaeche = h('div.rennen', null, limite.el, bild, h('div.renn-fuss', { stil: { background: PA.TEAMS[wir].farbe } }, runde, rang));
       el.append(flaeche);
 
-      const laenge = pfad.getTotalLength(), versatz = laenge * 0.11;
+      const laenge = pfad.getTotalLength(), versatz = 0;
       // Punkt auf der Strecke, spur = seitlicher Abstand zur Mitte
       function ort(weg, spur) {
         const l = ((versatz + weg * laenge) % laenge + laenge) % laenge;
@@ -41,7 +37,7 @@
         const f = PA.TEAMS[t].farbe, rahmen = t === wir ? 'stroke="#fff" stroke-width="2"' : '';
         g.innerHTML = `<path d="M-7-6h4M4-6h4M-7 6h4M4 6h4" stroke="#0d1030" stroke-width="3"/><rect x="-11" y="-5" width="22" height="10" rx="4" fill="${f}" ${rahmen}/><rect x="0" y="-3.4" width="5" height="6.8" rx="1.5" fill="#1B1F4B"/>`;
         svg.querySelector('.autos').append(g);
-        return { t, g, spur: (i - (teams.length - 1) / 2) * 9.5, weg: stand(ctx, t) / PA.RENNEN_TIPPS };
+        return { t, g, spur: (i - (teams.length - 1) / 2) * 9, weg: stand(ctx, t) / PA.RENNEN_TIPPS };
       });
       svg.querySelector('.autos').append(autos.find(a => a.t === wir).g);   // eigenes Auto zuoberst
 
@@ -71,7 +67,7 @@
           const a = zielzeit(ctx, t), b = zielzeit(ctx, wir);
           return a && b ? a < b : a ? true : b ? false : stand(ctx, t) > ich;
         }).length;
-        runde.textContent = ich >= ziel() ? 'Im Ziel!' : `Runde ${Math.min(PA.RENNEN_RUNDEN, Math.floor(ich / PA.RENNEN_TIPPS) + 1)} von ${PA.RENNEN_RUNDEN}`;
+        runde.textContent = ich >= ziel() ? 'Im Ziel!' : `${Math.floor(ich / ziel() * 100)} % geschafft`;
         rang.textContent = platz + '. Rang';
       }
       neu();
@@ -80,9 +76,9 @@
     },
 
     dauer: () => LIMITE * 1000 + 500,
-    fertig: ctx => PA.leitung.rennenVorbei(ctx, zielzeit) || PA.jetzt() > ende(ctx) + 300,
+    fertig: ctx => PA.leitung.rennenVorbei(ctx, zielzeit),
     auswerten: ctx => PA.leitung.rennwertung(ctx, zielzeit, stand,
-      s => String(Math.floor(s / PA.RENNEN_TIPPS * 10) / 10).replace('.', ',') + ' Runden'),
+      s => Math.floor(s / ziel() * 100) + ' % der Strecke'),
     testspieler(ctx, s) {
       const l = ctx.live(s.id) || { n: 0, zeit: ctx.start };
       if (stand(ctx, s.team) >= ziel() || PA.jetzt() - l.zeit < 300) return;

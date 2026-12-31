@@ -1,40 +1,48 @@
 // PUNKTLANDUNG und VOLLTREFFER: genau im richtigen Moment tippen. Alle gleichzeitig.
 (function () {
   const { h } = PA;
-  const ZIEL = 7000, SICHTBAR = 2000, ENDE = 12000;
+  const U = PA.runden, ZIEL = 7000, SICHTBAR = 2000, ENDE = 12000, HOECHSTENS = ENDE - ZIEL, ABLAUF = { dauer: ENDE, pause: 2200, luecke: 1300 };
+  const daneben = ms => ms == null ? HOECHSTENS : Math.min(HOECHSTENS, Math.abs(ms - ZIEL));
+  const wieWeit = ms => ms >= ENDE ? 'nicht gestoppt' : ms === ZIEL ? 'genau richtig!' : PA.sekunden(Math.abs(ms - ZIEL)) + (ms < ZIEL ? ' zu früh' : ' zu spät');
+  const total = (ctx, id) => [0, 1, 2].reduce((a, k) => a + daneben(U.antwort(ctx, id, k)), 0);
   PA.spiele.punktlandung = {
     name: 'Punktlandung',
-    regel: 'Eine Uhr läuft los und verschwindet nach 2 Sekunden. Tippe auf den Bildschirm, wenn genau 7 Sekunden vorbei sind.',
-    vorbereiten: () => ({}),
+    regel: 'Eine Uhr läuft los und verschwindet nach 2 Sekunden. Tippe auf den Bildschirm, wenn genau 7 Sekunden vorbei sind. Es gibt drei Runden, die Abweichungen von euch beiden werden zusammengezählt. Das Team mit der kleinsten Abweichung gewinnt.',
+    vorbereiten: (ctx, start) => ({ stand: { k: 0, start } }),
+    takt: ctx => U.takt(ctx, ABLAUF),
     spielen(el, ctx) {
-      const zahl = h('p.riesenzahl', null, '0,00'), text = h('p.spieltext', null, 'Stoppe bei 7,00');
-      const f = h('div.tippfeld', { onpointerdown: stopp }, zahl, text);
+      const zahl = h('p.riesenzahl', null, '0,00'), text = h('p.spieltext'), kopf = h('p.durchgang'), felder = [0, 1, 2].map(() => h('span.versuch', null, '–'));
+      const f = h('div.tippfeld', { onpointerdown: tippen }, kopf, zahl, text, h('div.versuche', null, felder));
       el.append(f);
-      let fertig = false, rahmen;
-      const los = performance.now() - (PA.jetzt() - ctx.start);
-      const alt = ctx.live(ctx.ich.id);
-      if (alt && alt.fertig) { fertig = true; zeigen(alt.zeit); }
-      function zeigen(ms) { zahl.textContent = PA.sekunden(ms).replace(' s', ''); text.textContent = 'Daneben um ' + PA.sekunden(Math.abs(ms - ZIEL)); }
-      function abgeben(ms) { fertig = true; zeigen(ms); ctx.sende({ zeit: ms, daneben: Math.abs(ms - ZIEL), fertig: true }); }
-      function stopp(e) {
+      let rahmen, eigene = {};
+      const meine = k => eigene[k] ?? U.antwort(ctx, ctx.ich.id, k);
+      function abgeben(k, ms) { eigene[k] = ms; U.sende(ctx, k, ms); }
+      function tippen(e) {
         e.preventDefault();
-        const ms = Math.round(PA.tippzeit(e) - los);
-        if (!fertig && ms > SICHTBAR) abgeben(ms);
+        const { k, start, zu } = U.stand(ctx), ms = Math.round(PA.jetzt() - start - (performance.now() - PA.tippzeit(e)));
+        if (!zu && meine(k) == null && ms > SICHTBAR) abgeben(k, Math.min(ENDE, ms));
       }
       (function bild() {
-        if (fertig) return;
         rahmen = requestAnimationFrame(bild);
-        const ms = performance.now() - los;
-        if (ms >= ENDE) abgeben(ENDE);
-        else zahl.textContent = ms < SICHTBAR ? PA.sekunden(ms).replace(' s', '') : '?';
+        const { k, start, zu } = U.stand(ctx), ms = PA.jetzt() - start, n = meine(k);
+        kopf.textContent = `Runde ${k + 1} von 3`;
+        felder.forEach((x, i) => { const w = meine(i); x.textContent = w == null ? '–' : PA.sekunden(daneben(w)).replace(' s', ''); });
+        if (n == null && !zu && ms >= ENDE) abgeben(k, ENDE);
+        if (n != null) { zahl.textContent = PA.sekunden(n).replace(' s', ''); text.textContent = k === 2 && zu ? 'Zusammen ' + PA.sekunden(total(ctx, ctx.ich.id)) + ' daneben' : wieWeit(n); }
+        else { zahl.textContent = ms < 0 ? '0,00' : ms < SICHTBAR ? PA.sekunden(ms).replace(' s', '') : '?'; text.textContent = ms < 0 ? 'Gleich geht es weiter' : 'Stoppe bei 7,00'; }
       })();
       return { stopp: () => cancelAnimationFrame(rahmen) };
     },
-    dauer: () => ENDE + 2500,
-    auswerten: ctx => PA.leitung.einzelwertung(ctx, { besser: 'klein', wert: l => l ? l.daneben : ENDE - ZIEL,
-      text: w => PA.sekunden(w) + ' daneben', personText: (w, l) => l ? PA.sekunden(l.zeit) : 'nicht gestoppt' }),
+    dauer: () => 3 * (ENDE + 700 + ABLAUF.pause + ABLAUF.luecke) + 3000,
+    fertig: ctx => U.fertig(ctx, ABLAUF.pause),
+    auswerten(ctx) {
+      const werte = {}, text = w => PA.sekunden(w) + ' daneben';
+      ctx.teams.forEach(t => { const w = Math.round(PA.schnitt(ctx.mitglieder(t).map(s => total(ctx, s.id)))); werte[t] = { wert: w, text: text(w) }; });
+      return { werte, besser: 'klein', personen: ctx.spieler().map(s => { const w = total(ctx, s.id); return { id: s.id, wert: w, text: text(w) }; }) };
+    },
     testspieler(ctx, s) {
-      if (!ctx.live(s.id) && ctx.vergangen > 7500) { const d = Math.round(PA.zufall(50, 1200)); ctx.sendeFuer(s.id, { zeit: ZIEL + d, daneben: d, fertig: true }); }
+      const { k, start, zu } = U.stand(ctx), ms = PA.jetzt() - start;
+      if (!zu && U.antwort(ctx, s.id, k) == null && ms > 7300) U.sendeFuer(ctx, s.id, k, Math.round(ZIEL + PA.zufall(-900, 900)));
     },
   };
 

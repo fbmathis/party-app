@@ -26,28 +26,40 @@ PA.app = (function () {
       const m = PA.h('p.meldung', { role: 'status' }, text);
       document.body.append(m); setTimeout(() => m.remove(), 3500);
     },
-    eroeffnen, beitreten, verlassen, zeichnen,
+    eroeffnen, beitreten, verlassen, zeichnen, leitungUebernehmen,
+    pin: () => gemerkt('pa-pin') || '',
   };
   merken('pa-id', app.id);
 
-  let abmelden = null, schluessel = null, laufend = null, verbunden = false;
+  // Jede geöffnete Seite hat eine eigene Sitzung. Spielt dieselbe Person auf einer anderen Seite
+  // weiter, merkt die alte das daran und meldet sich ab.
+  const sitzung = neueId();
+  let netz = false, abmelden = null, schluessel = null, laufend = null, verbunden = false;
 
-  async function eroeffnen(name) {
+  // Die PIN steht nur verschlüsselt im Raum, damit sie niemand zufällig sieht
+  function pinCode(code, pin) { let z = 2166136261; for (let n = 0; n < 50; n++) for (const c of code + '|' + pin) z = Math.imul(z ^ c.charCodeAt(0), 16777619); return (z >>> 0).toString(36); }
+  async function eroeffnen(name, pin) {
     // Buchstaben ohne Verwechslungsgefahr
     const code = Array.from({ length: 4 }, () => 'ABCDEFGHKLMNPRSTUWXYZ'[Math.floor(Math.random() * 21)]).join('');
     app.code = code;
     await mitZeitlimit(PA.datenbank.setze('raeume/' + code, {
-      leitung: app.id, chef: app.id, lage: { phase: 'lobby', runde: -1 }, erstellt: PA.jetzt(),
-      spieler: { [app.id]: { name, online: true, seit: PA.jetzt() } },
+      leitung: app.id, chef: app.id, pin: pinCode(code, pin), lage: { phase: 'lobby', runde: -1 }, erstellt: PA.jetzt(),
+      spieler: { [app.id]: { name, online: true, seit: PA.jetzt(), geraet: sitzung } },
     }));
+    merken('pa-pin', pin);
     betreten(code, name);
   }
-  async function beitreten(code, name) {
+  // als: die Person, deren Platz ich übernehme, 'neu': ich bin sicher jemand anderes.
+  // Gibt es den Namen schon, kommt {doppelt} zurück, und die Startseite fragt nach.
+  async function beitreten(code, name, als) {
     if (!/^[A-Z]{4}$/.test(code)) throw new Error('Der Raum-Code hat vier Buchstaben.');
     const R = await mitZeitlimit(PA.datenbank.hole('raeume/' + code));
     if (!R || !R.lage) throw new Error('Diesen Raum gibt es nicht. Prüfe den Code.');
+    if (als && als !== 'neu') ichBin(als);
+    const gleich = !(R.spieler || {})[app.id] && !als && L.spieler(R).find(s => !s.test && s.name.toLowerCase() === name.toLowerCase());
+    if (gleich) return { doppelt: gleich };
     app.code = code;
-    const w = { ['spieler/' + app.id + '/name']: name, ['spieler/' + app.id + '/online']: true };
+    const w = { ['spieler/' + app.id + '/name']: name, ['spieler/' + app.id + '/online']: true, ['spieler/' + app.id + '/geraet']: sitzung };
     if (!(R.spieler || {})[app.id]) {
       w['spieler/' + app.id + '/seit'] = PA.jetzt();
       if (R.lage.phase !== 'lobby') {            // Nachzügler kommen direkt in ein Team, das mitspielt
@@ -57,6 +69,23 @@ PA.app = (function () {
     }
     await mitZeitlimit(PA.datenbank.aendere('raeume/' + code, w));
     betreten(code, name);
+  }
+  function ichBin(id) { app.id = id; merken('pa-id', id); }
+  // Mit der PIN bekommt man die Leitung zurück, und wenn es ihn noch gibt, auch den alten Platz
+  async function leitungUebernehmen(pin) {
+    const R = app.raum, code = app.code, alt = R.chef;
+    if (R.pin !== pinCode(code, pin)) throw new Error('Diese PIN stimmt nicht.');
+    merken('pa-pin', pin);
+    if (alt !== app.id && (R.spieler || {})[alt]) {
+      const name = R.spieler[alt].name, ich = app.pfad('spieler/' + app.id);
+      if (abmelden) abmelden();
+      abmelden = null;
+      PA.datenbank.abbruchVergessen(ich + '/online');
+      await PA.datenbank.setze(ich, null);
+      ichBin(alt); schluessel = null;
+      await beitreten(code, name);
+    }
+    await PA.datenbank.aendere(app.pfad(), { leitung: app.id, chef: app.id });
   }
   function mitZeitlimit(p) {
     return Promise.race([p, new Promise((_, nein) => setTimeout(() => nein(new Error('Keine Verbindung. Prüfe dein Internet und versuche es nochmals.')), 10000))])
@@ -85,8 +114,16 @@ PA.app = (function () {
     PA.datenbank.setze(p, null);
   }
   function pruefen() {
-    const R = app.raum;
-    if (!R || !R.lage || !(R.spieler || {})[app.id]) {      // Raum weg oder entfernt worden
+    const R = app.raum, ich = R && (R.spieler || {})[app.id];
+    if (ich && ich.geraet && ich.geraet !== sitzung) {      // ich spiele inzwischen auf einer anderen Seite
+      PA.datenbank.abbruchVergessen(app.pfad('spieler/' + app.id + '/online'));
+      if (abmelden) abmelden();
+      abmelden = null; app.raum = null; app.code = null;
+      zeichnen(true); app.melden('Du spielst auf einer anderen Seite oder einem anderen Gerät weiter.'); return;
+    }
+    // Der Server hält mich für weg, weil eine alte Verbindung abgelaufen ist: sofort wieder anmelden
+    if (ich && !ich.online && netz) anwesend();
+    if (!R || !R.lage || !ich) {      // Raum weg oder entfernt worden
       if (abmelden) abmelden();
       abmelden = null; app.raum = null; app.code = null; merken('pa-raum', null);
       history.replaceState(null, '', location.pathname + (param.has('tab') ? '?tab' : ''));
@@ -119,17 +156,15 @@ PA.app = (function () {
       if (teil === 'countdown') {
         laufend = PA.ansichten.countdown(R, () => start - PA.jetzt());
         wurzel.replaceChildren(laufend.el);
+        if (R.leitung === app.id) laufend.el.append(PA.ansichten.pauseKnopf());
         return;
       }
       const ich = app.ich(), spiel = PA.spiele[L.runde(R).spiel], ctx = PA.leitung.kontext(ich);
       const flaeche = PA.h('main.spiel');
       wurzel.replaceChildren(flaeche);
       laufend = ich.team != null ? spiel.spielen(flaeche, ctx) : null;
-      // Bei längeren Spielen kann die Leitung über das Menü abbrechen
-      if (spiel.menue && R.leitung === app.id) {
-        flaeche.classList.add('mit-menue');
-        flaeche.append(PA.h('button.menueknopf', { type: 'button', onclick: PA.ansichten.menue }, 'Menü'));
-      }
+      // Die Leitung kann jedes Spiel unterbrechen
+      if (R.leitung === app.id) { flaeche.classList.add('mit-pause'); flaeche.append(PA.ansichten.pauseKnopf()); }
       if (!laufend) flaeche.append(PA.h('p.spieltext', null, 'Die anderen spielen gerade. In der nächsten Runde bist du wieder dabei.'));
       return;
     }
@@ -167,10 +202,14 @@ PA.app = (function () {
     PA.datenbank.uhrStellen(app.pfad('uhr/' + app.id)).catch(() => {});
   });
   document.addEventListener('pointerdown', wachHalten);
+  // Beim Verlassen der Seite die Verbindung gleich schliessen, sonst gilt man später plötzlich als weg
+  addEventListener('pagehide', () => PA.datenbank.ruhen());
+  addEventListener('pageshow', e => { if (e.persisted) PA.datenbank.wecken(); });
 
   const banner = PA.h('p.offline', { role: 'status', hidden: true }, 'Keine Verbindung, ich versuche es weiter …');
   document.body.append(banner);
   PA.datenbank.verbunden(ja => {
+    netz = ja;
     banner.hidden = ja || !verbunden;
     if (ja) { if (verbunden === false) verbunden = true; anwesend(); }
   });
@@ -188,6 +227,7 @@ PA.app = (function () {
   setInterval(() => {
     const R = app.raum;
     if (!R) return;
+    if (netz && R.spieler && R.spieler[app.id] && !R.spieler[app.id].online) { anwesend(); return; }
     // Wer den Raum eröffnet hat, bekommt die Leitung zurück, sobald er wieder da ist
     if (R.chef === app.id && R.leitung !== app.id && app.ich().online) { ohneLeitung = 0; PA.leitung.setze('leitung', app.id); return; }
     const chef = (R.spieler || {})[R.leitung];
@@ -199,7 +239,7 @@ PA.app = (function () {
   // Nach dem Neuladen direkt zurück in den Raum
   queueMicrotask(async () => {
     const code = param.get('raum') || gemerkt('pa-raum'), name = gemerkt('pa-name');
-    if (code && name && gemerkt('pa-raum') === code) { try { await beitreten(code, name); return; } catch { /* Startseite zeigen */ } }
+    if (code && name && gemerkt('pa-raum') === code) { try { if (!((await beitreten(code, name)) || {}).doppelt) return; } catch { /* Startseite zeigen */ } }
     zeichnen();
   });
   return app;

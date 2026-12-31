@@ -1,5 +1,5 @@
 {
-  "version": "15",
+  "version": "16",
   "stil": [
     "css/stil.css"
   ],
@@ -11,6 +11,7 @@
     "js/fragen.js",
     "js/helfer.js",
     "js/datenbank.js",
+    "js/spiele/runden.js",
     "js/spiele/ampel.js",
     "js/spiele/rennen.js",
     "js/spiele/tilejagd.js",
@@ -20,7 +21,6 @@
     "js/spiele/farbenklau.js",
     "js/spiele/zuzweit.js",
     "js/spiele/zusammen.js",
-    "js/spiele/schneeball.js",
     "js/spiele/pong.js",
     "js/leitung.js",
     "js/ansichten.js",

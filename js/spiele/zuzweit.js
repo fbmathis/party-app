@@ -131,28 +131,33 @@
   };
 
   // ==================== Blitzmaler ====================
-  const RUNDEN = 20;
+  const RUNDEN = 20, SPERRE = 2000;
   const rater = (ctx, t) => (ctx.mitglieder(t).find(s => s.id !== haupt(ctx, t)) || { id: haupt(ctx, t) }).id;
   // n = Punkte (falsch geraten zieht einen ab), g = Anzahl erratene Begriffe, die bestimmt das nächste Wort
   const ratestand = (ctx, t) => ctx.live(allein(ctx, t) && !ctx.live(rater(ctx, t)) ? haupt(ctx, t) : rater(ctx, t)) || {};
+  // Jedes Team hat dieselben Begriffe in einer eigenen Reihenfolge, damit Zuhören nichts bringt
+  const begriff = (ctx, t, nr) => ctx.daten.woerter[ctx.daten.folge[t][nr]];
   const treffer = (ctx, t) => ratestand(ctx, t).n || 0;
   const wortNr = (ctx, t) => Math.min(RUNDEN - 1, (ratestand(ctx, t).g || 0) + ((ctx.live(haupt(ctx, t)) || {}).weg || 0));
   const striche = (ctx, t) => Object.values(((ctx.live(haupt(ctx, t)) || {}).s || {})['w' + wortNr(ctx, t)] || {}).filter(Boolean);
 
   PA.spiele.blitzmaler = {
     name: 'Blitzmaler', bilder: 2,
-    rolle: { testspielerHilft: true, haupt: ['Du zeichnest', 'Zeichne den Begriff für {p}. Nicht reden, keine Buchstaben!'],
+    rolle: { testspielerHilft: true, haupt: ['Du zeichnest', 'Zeichne den Begriff für {p}.'],
       andere: ['Du rätst', 'Schau, was {p} zeichnet, und tippe auf den richtigen Begriff.'] },
-    regel: `Eine Person zeichnet, ohne Buchstaben und ohne zu reden. Die andere sieht es live und wählt aus vier Begriffen. Richtig gibt einen Punkt, falsch zieht einen ab und kostet 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
-    vorbereiten: () => ({ woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 4) })) }),
+    regel: `Eine Person zeichnet, ohne zu reden. Die andere sieht es live und wählt aus sechs Begriffen. Richtig gibt einen Punkt. Falsch zieht einen ab und sperrt euch beide 2 Sekunden. Wer nach ${PA.BLITZMALER_ZEIT} Sekunden am meisten Punkte hat, gewinnt.`,
+    wichtig: 'Keine Buchstaben, keine Wörter!',
+    vorbereiten: ctx => ({ folge: Object.fromEntries(ctx.teams.map(t => [t, PA.mischen(Array.from({ length: RUNDEN }, (_, i) => i))])), woerter: PA.mischen(PA.MALBEGRIFFE.map((_, i) => i)).slice(0, RUNDEN).map(i => ({ wahl: PA.mischen(PA.MALBEGRIFFE[i]), z: Math.floor(Math.random() * 6) })) }),
     spielen(el, ctx) {
       const t = ctx.ich.team, malt = haupt(ctx, t) === ctx.ich.id, raet = !malt && rater(ctx, t) === ctx.ich.id, solo = malt && ctx.mitglieder(t).length === 1;
       const schluss = ctx.start + PA.BLITZMALER_ZEIT * 1000, limite = PA.zeitlimite(PA.BLITZMALER_ZEIT, () => schluss);
-      const zahl = h('b'), punktwort = h('span'), wort = h('p.riesenwort.malwort'), leinwand = h('canvas', { width: 600, height: 600 }), unten = h('div.malunten');
-      const flaeche = h('div.brettspiel.malen', { stil: { '--team': PA.TEAMS[t].farbe } }, limite.el, h('p.malkopf', null, zahl, punktwort), malt ? wort : null, h('div.malfeld', null, leinwand), unten);
+      const zahl = h('b'), punktwort = h('span'), wort = h('p.riesenwort.malwort'), leinwand = h('canvas', { width: 600, height: 600 }), unten = h('div.malunten'), falsch = h('p.malfalsch', { hidden: true });
+      const flaeche = h('div.brettspiel.malen', { stil: { '--team': PA.TEAMS[t].farbe } }, limite.el, h('p.malkopf', null, zahl, punktwort), malt ? h('p.malverbot', null, 'Keine Wörter, keine Buchstaben!') : null, malt ? wort : null, h('div.malfeld', null, leinwand, falsch), unten);
       el.append(flaeche);
       const g = leinwand.getContext('2d');
-      let nr = -1, eigene = [], strich = null, gesendet = 0, gesperrt = false, sperre, vorbei = false;
+      let nr = -1, eigene = [], strich = null, gesendet = 0, vorbei = false;
+      // Falsch geraten sperrt beide: f = {t: Zeitpunkt, w: das falsche Wort}
+      const fehler = () => { const f = ratestand(ctx, t).f; return f && PA.jetzt() < f.t + SPERRE ? f : null; };
 
       function male() {
         g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600);
@@ -172,9 +177,9 @@
       if (malt) {
         ctx.sende({ weg: (ctx.live(ctx.ich.id) || {}).weg || 0, n: (ctx.live(ctx.ich.id) || {}).n || 0, g: (ctx.live(ctx.ich.id) || {}).g || 0 });
         const punkt = e => { const r = leinwand.getBoundingClientRect(), f = (v, a, b) => Math.max(0, Math.min(200, Math.round((v - a) / b * 200))); return [f(e.clientX, r.left, r.width), f(e.clientY, r.top, r.height)]; };
-        leinwand.addEventListener('pointerdown', e => { e.preventDefault(); if (vorbei || strich !== null) return; leinwand.setPointerCapture(e.pointerId); strich = e.pointerId; eigene.push([punkt(e)]); gesendet = 1; male(); });
+        leinwand.addEventListener('pointerdown', e => { e.preventDefault(); if (vorbei || strich !== null || fehler()) return; leinwand.setPointerCapture(e.pointerId); strich = e.pointerId; eigene.push([punkt(e)]); gesendet = 1; male(); });
         leinwand.addEventListener('pointermove', e => {
-          if (strich !== e.pointerId) return;
+          if (strich !== e.pointerId || fehler()) return;
           const s = eigene[eigene.length - 1], p = punkt(e), l = s && s[s.length - 1];
           if (l && Math.hypot(p[0] - l[0], p[1] - l[1]) >= 3) { s.push(p); gesendet = 1; male(); }
         });
@@ -184,16 +189,15 @@
       const takt = malt && setInterval(() => { if (gesendet && strich !== null) senden(); }, 100);
 
       function raten(b) {
-        if (gesperrt || vorbei) return;
-        const w = ctx.daten.woerter[nr], ich = ctx.live(ctx.ich.id) || {};
+        if (vorbei || fehler()) return;
+        const w = begriff(ctx, t, nr), ich = ctx.live(ctx.ich.id) || {};
         if (solo && eigene.reduce((a, s) => a + s.length, 0) < 12) return;            // allein: zuerst wirklich zeichnen
         if (b === w.wahl[w.z]) {
           if (malt) { PA.leitung.aendere({ [`live/${ctx.ich.id}/n`]: (ich.n || 0) + 1, [`live/${ctx.ich.id}/g`]: (ich.g || 0) + 1, [`live/${ctx.ich.id}/zeit`]: jetzt() }); }
           else ctx.sende({ n: (ich.n || 0) + 1, g: (ich.g || 0) + 1, zeit: jetzt() });
         } else {
-          if (ich.n) PA.leitung.setze(`live/${ctx.ich.id}/n`, ich.n - 1);          // nie unter 0
-          gesperrt = true; unten.classList.add('gesperrt');
-          sperre = setTimeout(() => { gesperrt = false; unten.classList.remove('gesperrt'); }, 2000);
+          const l = `live/${ctx.ich.id}/`, w = { [l + 'runde']: PA.app.raum.lage.runde, [l + 'n']: Math.max(0, (ich.n || 0) - 1), [l + 'f']: { t: jetzt(), w: b } };   // nie unter 0
+          PA.leitung.aendere(w);
         }
       }
       function neu() {
@@ -204,9 +208,12 @@
           flaeche.replaceChildren(h('p.riesenzahl', null, String(n)), h('p.spieltext', null, n === 1 ? 'Punkt' : 'Punkte'));
         }
         if (vorbei) return;
+        const f = fehler();
+        falsch.hidden = !f; unten.classList.toggle('gesperrt', !!f);
+        if (f) { falsch.textContent = 'Falsch: ' + f.w; if (strich !== null) { if (gesendet) senden(); strich = null; } }
         if (i !== nr) {
           nr = i; eigene = []; strich = null; gesendet = 0;
-          const w = ctx.daten.woerter[nr];
+          const w = begriff(ctx, t, nr);
           wort.textContent = w.wahl[w.z];
           const wahl = h('div.malwahl', null, w.wahl.map(b => h('button', { type: 'button', disabled: !raet && !solo, onpointerdown: e => { e.preventDefault(); raten(b); } }, b)));
           unten.replaceChildren(malt && !solo ? h('button.knopf.leise', { type: 'button', onclick: () => PA.leitung.setze(`live/${ctx.ich.id}/weg`, ((ctx.live(ctx.ich.id) || {}).weg || 0) + 1) }, 'Überspringen') : wahl);
@@ -215,7 +222,7 @@
       }
       neu();
       const uhr = setInterval(neu, 200);
-      return { neu, stopp() { clearInterval(uhr); clearInterval(takt); clearTimeout(sperre); limite.stopp(); } };
+      return { neu, stopp() { clearInterval(uhr); clearInterval(takt); limite.stopp(); } };
     },
     dauer: () => PA.BLITZMALER_ZEIT * 1000 + 300,
     fertig: () => false,
@@ -260,6 +267,40 @@
     }
     return (linien[k] = Z);
   }
+  // Grundformen im Feld 100 x 130. Jede wird zufällig verbogen, gespiegelt und manchmal rückwärts gefahren.
+  const FORMEN = [
+    [[12, 116], [45, 115], [78, 112], [89, 97], [70, 83], [38, 83], [12, 74], [12, 60], [36, 49], [68, 51], [89, 42], [88, 26], [62, 16], [34, 17], [12, 14]],
+    [[12, 116], [12, 84], [12, 52], [13, 22], [25, 12], [37, 22], [37, 54], [37, 88], [38, 108], [50, 118], [62, 108], [62, 76], [62, 44], [63, 22], [75, 12], [87, 22], [88, 48], [88, 66]],
+    [[12, 116], [12, 84], [12, 52], [13, 22], [24, 12], [50, 12], [76, 12], [87, 22], [88, 52], [88, 82], [87, 106], [76, 117], [58, 117], [40, 114], [37, 98], [37, 74], [38, 50], [50, 40], [61, 48]],
+    [[44, 118], [64, 118], [84, 115], [87, 98], [64, 92], [38, 92], [14, 88], [12, 70], [12, 44], [13, 22], [25, 12], [37, 22], [37, 46], [39, 62], [50, 68], [62, 60], [62, 40], [63, 22], [75, 12], [87, 22], [88, 40]],
+    [[56, 118], [30, 116], [12, 101], [26, 85], [50, 82], [76, 86], [89, 72], [78, 58], [52, 57], [26, 58], [12, 44], [22, 31], [48, 33], [74, 34], [88, 22], [72, 10], [44, 10]],
+  ];
+  // Kommt sich die Strecke selbst nirgends zu nahe, und bleibt sie im Feld?
+  function brauchbar(Z) {
+    const s = [0]; for (let i = 1; i < Z.length; i++) s.push(s[i - 1] + Math.hypot(Z[i][0] - Z[i - 1][0], Z[i][1] - Z[i - 1][1]));
+    const min = PA.VIERHAENDE_BREITE + 2.5;
+    // Keine Kurve schärfer als etwa 80 Grad auf 8 Einheiten, sonst ist sie kaum zu fahren
+    const richtung = i => Math.atan2(Z[i + 1][1] - Z[i][1], Z[i + 1][0] - Z[i][0]);
+    for (let i = 0, j = 0; i < Z.length - 1; i++) {
+      while (j < Z.length - 2 && s[j] - s[i] < 8) j++;
+      const d = Math.abs(richtung(i) - richtung(j)); if (Math.min(d, 2 * Math.PI - d) > 1.4) return false;
+    }
+    return Z.every(([x, y], i) => x > 7.5 && x < 92.5 && y > 7.5 && y < 122.5 && Z.every((q, j) => j <= i || s[j] - s[i] < 42 || Math.hypot(x - q[0], y - q[1]) > min));
+  }
+  let letzteForm = -1;
+  function strecke() {
+    letzteForm = PA.mischen(FORMEN.map((_, i) => i).filter(i => i !== letzteForm))[0];
+    const spiegel = Math.random() < 0.5, rueckwaerts = Math.random() < 0.5;
+    let p;
+    for (let n = 0; n < 60; n++) {
+      const w = n < 59 ? 4.2 - n / 16 : 0;          // klappt es nicht, wird weniger verbogen
+      p = FORMEN[letzteForm].map(([x, y]) => [Math.round((x + PA.zufall(-w, w)) * 10) / 10, Math.round((y + PA.zufall(-w, w)) * 10) / 10]);
+      if (brauchbar(linie(p))) break;
+    }
+    if (spiegel) p = p.map(([x, y]) => [Math.round((100 - x) * 10) / 10, y]);
+    return rueckwaerts ? p.reverse() : p;
+  }
+  PA.zuzweit.strecke = { FORMEN, brauchbar, strecke, linie };   // zum Testen
   const vStand = (ctx, t) => (ctx.live(haupt(ctx, t)) || {}).i || 0;
   const vBeste = (ctx, t) => (ctx.live(haupt(ctx, t)) || {}).m || vStand(ctx, t);   // so weit kam das Team im besten Versuch
   const vZiel = (ctx, t) => { const l = ctx.live(haupt(ctx, t)); return l && l.fertig ? l.zeit : null; };
@@ -268,12 +309,8 @@
     name: 'Vier Hände, ein Stift', linie,
     rolle: { haupt: ['Du steuerst links und rechts', 'Schieb den Finger seitwärts. {p} steuert hoch und runter.'],
       andere: ['Du steuerst hoch und runter', 'Schieb den Finger hoch und runter. {p} steuert links und rechts.'] },
-    regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
-    vorbereiten() {
-      const j = v => Math.round(v + PA.zufall(-5, 5)), spiegel = Math.random() < 0.5;
-      const p = [[12, 116], [45, j(115)], [78, j(112)], [89, 97], [70, j(83)], [38, j(83)], [12, 74], [12, 60], [36, j(49)], [68, j(51)], [89, 42], [88, 26], [62, j(16)], [34, j(17)], [12, 14]];
-      return { punkte: p.map(([x, y]) => [spiegel ? 100 - x : x, y]) };
-    },
+    regel: 'Ihr steuert zusammen einen Stift: Eine Person schiebt ihn nur nach links und rechts, die andere nur hoch und runter. Fahrt der Strecke nach ins Ziel, sie ist jedes Mal anders. Berührt ihr den Rand, müsst ihr ganz von vorne beginnen!',
+    vorbereiten: () => ({ punkte: strecke() }),
     spielen(el, ctx) {
       const t = ctx.ich.team, Z = linie(ctx.daten.punkte), A = haupt(ctx, t), B = (ctx.mitglieder(t).find(s => s.id !== A) || {}).id;
       const istA = A === ctx.ich.id, beide = istA && allein(ctx, t), istB = !istA && B === ctx.ich.id;

@@ -41,6 +41,7 @@ PA.datenbank = (function () {
       hole: async pfad => (await db.ref(pfad).once('value')).val(),
       beiAbbruch: (pfad, wert) => db.ref(pfad).onDisconnect().set(wert),
       abbruchVergessen: pfad => db.ref(pfad).onDisconnect().cancel(),
+      ruhen: () => db.goOffline(), wecken: () => db.goOnline(),
       verbunden: cb => db.ref('.info/connected').on('value', s => cb(!!s.val())),
     };
   }
@@ -78,7 +79,7 @@ PA.datenbank = (function () {
       setze: (pfad, wert) => speichere([[pfad, wert]]),
       aendere: (pfad, werte) => speichere(Object.entries(werte).map(([k, w]) => [pfad + '/' + k, w])),
       hole: async pfad => finde(laden(), pfad),
-      beiAbbruch() {}, abbruchVergessen() {},
+      beiAbbruch() {}, abbruchVergessen() {}, ruhen() {}, wecken() {},
       verbunden: cb => cb(true),
     };
   }

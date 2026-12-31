@@ -13,7 +13,7 @@
       flaeche: f,
       get ende() { return ende; },
       get n() { return n; },
-      plus(d) { n = Math.max(0, n + d); zeige(); ctx.sende({ n }); },
+      plus(d, mehr) { n = Math.max(0, n + d); zeige(); ctx.sende({ n, ...mehr }); },
     };
     function zeige() {
       const rest = Math.ceil((ctx.start + sekunden * 1000 - PA.jetzt()) / 1000);
@@ -35,27 +35,51 @@
   };
 
   // ---------- Farbenfalle ----------
-  const FARBEN = [['Rot', '#FF4B45'], ['Gelb', '#FFD02E'], ['Grün', '#2FD07A'], ['Blau', '#4C93FF']];
+  // In jedem Wort steckt eine Farbe, die Schriftfarbe lenkt ab. Alle haben dieselben Wörter.
+  const FARBEN = [['Rot', '#FF4B45'], ['Gelb', '#FFD02E'], ['Grün', '#2FD07A'], ['Weiss', '#FFFFFF']], FZ = PA.FARBENFALLE_ZEIT;
+  // Wort mit hervorgehobener Farbe
+  function aufgedeckt(wort, name) {
+    const i = wort.toLowerCase().indexOf(name.toLowerCase());
+    return [wort.slice(0, i), h('mark', null, wort.slice(i, i + name.length)), wort.slice(i + name.length)];
+  }
   PA.spiele.farbenfalle = {
     name: 'Farbenfalle',
-    regel: 'Da steht zum Beispiel «Rot», aber in blauer Schrift. Tippe auf die Farbe, die geschrieben steht, hier also Rot. Lass dich von der Schriftfarbe nicht täuschen! Du hast 12 Sekunden, ein Fehler kostet einen Treffer.',
-    vorbereiten: () => ({}),
-    spielen(el, ctx) {
-      const wort = h('p.riesenwort'), k = h('div.farbknoepfe', null, FARBEN.map(([name, f], i) =>
-        h('button', { type: 'button', 'aria-label': name, stil: { background: f }, onpointerdown: e => { e.preventDefault(); tippen(i); } })));
-      const s = gegenDieUhr(el, ctx, 12, [wort, k]);
-      let richtig = -1;
-      function neu() {
-        let w; do w = Math.floor(Math.random() * 4); while (w === richtig);
-        richtig = w;                              // das geschriebene Wort zählt
-        const f = Math.random() < 0.15 ? w : (w + 1 + Math.floor(Math.random() * 3)) % 4;
-        wort.textContent = FARBEN[w][0]; wort.style.color = FARBEN[f][1];
+    regel: `In jedem Wort versteckt sich eine Farbe: Rot, Gelb, Grün oder Weiss. Tippe auf die richtige. Achtung, die Schriftfarbe will dich täuschen! Du hast ${FZ} Sekunden, ein Fehler kostet einen Treffer.`,
+    beispiel: () => h('div.beispiel', null, h('span', null, 'Beispiel:'), h('b', null, aufgedeckt('Karotte', 'Rot')), h('span', null, 'Tippe auf Rot'), h('i')),
+    vorbereiten() {
+      const namen = FARBEN.map(f => f[0]), leicht = PA.mischen(namen).map(n => [PA.mischen(PA.FARBWOERTER[n][0])[0], n]);
+      const topf = {}, rest = []; namen.forEach(n => { topf[n] = PA.mischen(PA.FARBWOERTER[n][1]); });
+      let vor = leicht[3][1], vorvor = null;
+      while (rest.length < 44) {                  // nie dreimal dieselbe Farbe hintereinander
+        const n = PA.mischen(namen.filter(x => topf[x].length && !(x === vor && x === vorvor)))[0];
+        rest.push([topf[n].pop(), n]); vorvor = vor; vor = n;
       }
-      function tippen(i) { if (s.ende) return; s.plus(i === richtig ? 1 : -1); neu(); }
-      neu();
-      return s;
+      return { woerter: [...leicht, ...rest].map(([wort, n]) => { const w = namen.indexOf(n); return [wort, w, Math.random() < 0.12 ? w : (w + 1 + Math.floor(Math.random() * 3)) % 4]; }) };
     },
-    dauer: () => 14500, auswerten: meisteTreffer, testspieler: testTreffer(12, 8, 16),
+    spielen(el, ctx) {
+      const wort = h('p.farbwort'), k = h('div.farbknoepfe', null, FARBEN.map(([name, f], i) =>
+        h('button', { type: 'button', 'aria-label': name, stil: { background: f }, onpointerdown: e => { e.preventDefault(); tippen(i); } })));
+      const s = gegenDieUhr(el, ctx, FZ, [wort, k]);
+      let i = (ctx.live(ctx.ich.id) || {}).i || 0, zeigt = false, warten;
+      const jetziges = () => ctx.daten.woerter[i % ctx.daten.woerter.length];
+      function neu() {
+        const [w, , f] = jetziges();
+        zeigt = false; k.classList.remove('gesperrt');
+        wort.textContent = w; wort.style.color = FARBEN[f][1]; wort.style.setProperty('--l', Math.max(7, w.length));
+      }
+      function tippen(t) {
+        if (s.ende || zeigt) return;
+        const [w, r] = jetziges(); i++;
+        if (t === r) { s.plus(1, { i }); neu(); return; }
+        s.plus(-1, { i });                        // Fehler: kurz zeigen, wo die Farbe steckt
+        zeigt = true; k.classList.add('gesperrt'); if (navigator.vibrate) navigator.vibrate(60);
+        wort.style.color = ''; wort.replaceChildren(...aufgedeckt(w, FARBEN[r][0])); wort.querySelector('mark').style.color = FARBEN[r][1];
+        warten = setTimeout(neu, 1100);
+      }
+      neu();
+      return { stopp() { clearTimeout(warten); s.stopp(); } };
+    },
+    dauer: () => FZ * 1000 + 2500, auswerten: meisteTreffer, testspieler: testTreffer(FZ, 6, 15),
   };
 
   // ---------- Finde den Anderen ----------
