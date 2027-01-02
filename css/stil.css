@@ -274,6 +274,14 @@ button, input { font: inherit; color: inherit; }
 .funk-team p { display: flex; align-items: baseline; gap: 12px; padding: 3px 12px; } .funk-team small { margin-left: auto; font-size: 15px; font-weight: 600; } .funk-team strong { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; } .funk-team b + strong { margin-left: auto; }
 .funk-paar { flex: 1; min-height: 0; display: flex; } .funk-paar i { flex: 1; } .funk-paar .leer { background: var(--nacht); color: #fff; font-style: normal; font-weight: 600; font-size: 15px; display: grid; place-items: center; }
 
+/* Doppelgänger */
+.doppel { gap: 10px; justify-content: flex-start; } .doppel-inhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; } .monster { display: block; min-height: 0; height: 100%; } .monster svg { display: block; width: 100%; height: 100%; }
+.doppel-karte { flex: 1; min-height: 0; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(4, 1fr); gap: 9px; } .doppel-karte button { grid-column: span 2; min-height: 0; padding: 6px; background: #fff; touch-action: none; } .doppel-karte button:last-child { grid-column: 2 / span 2; }
+.doppel-karte.klein { grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, 1fr); gap: 6px; } .doppel-karte.klein button { padding: 3px; } .doppel-karte.klein button:nth-child(4) { grid-column: 2 / span 2; } .doppel-karte.klein button:last-child { grid-column: 4 / span 2; }
+.doppel-karte [aria-pressed=true] { box-shadow: 0 0 0 3px var(--nacht), 0 0 0 9px var(--team); }
+.doppel.richtig { background: #19804A; } .doppel.falsch { background: #A3202B; } .doppel .gross { padding: 4px; }
+.doppel-ergebnis { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; } .doppel-ergebnis .monster { background: #fff; border-radius: 16px; padding: 10px; width: min(38vw, 190px, 25vh); height: auto; aspect-ratio: 9 / 11; } .doppel-ergebnis > .monster { width: min(62vw, 300px, 42vh); } .doppel-ergebnis p { font-weight: 700; text-align: center; margin-bottom: 5px; } .doppel-paar { display: flex; gap: 18px; }
+
 /* Unterbrechen */
 .pauseknopf { position: fixed; z-index: 8; top: max(6px, env(safe-area-inset-top)); right: 8px; height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .18); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 17px; touch-action: none; }
 .pauseknopf i { width: 14px; height: 16px; border: solid currentColor; border-width: 0 5px; } .pauseknopf span { display: none; } .pauseknopf.offen { background: #fff; color: var(--nacht); height: 56px; } .pauseknopf.offen span { display: inline; }

@@ -1,5 +1,5 @@
 {
-  "version": "19",
+  "version": "20",
   "stil": [
     "css/stil.css"
   ],
@@ -21,6 +21,7 @@
     "js/spiele/farbenklau.js",
     "js/spiele/zuzweit.js",
     "js/spiele/farbfunk.js",
+    "js/spiele/doppelgaenger.js",
     "js/spiele/zusammen.js",
     "js/spiele/pong.js",
     "js/leitung.js",
