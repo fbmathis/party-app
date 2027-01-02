@@ -261,6 +261,19 @@ button, input { font: inherit; color: inherit; }
 .beispiel { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: var(--nacht); color: #fff; border-radius: 12px; padding: 8px 14px; margin-top: 8px; font-size: 16px; font-weight: 600; } .beispiel b { color: #2FD07A; font-size: 24px; font-stretch: 80%; } .beispiel mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; } .beispiel i { width: 22px; height: 22px; border-radius: 6px; background: #FF4B45; }
 .wichtig { font-weight: 800; margin-top: 6px; }
 
+/* Farbfunk */
+.funk { gap: 10px; justify-content: flex-start; touch-action: none; } .funk-rolle { margin-top: auto; } .funk-rolle + .riesenzahl { margin-bottom: auto; }
+.funk-farbe { flex: 1; min-height: 0; border-radius: 18px; } .funk-farbe.klein { flex: 0 0 15%; }
+.funk-probe { flex: 0 0 17%; border-radius: 18px; background: rgba(255, 255, 255, .14); display: grid; place-items: center; font-weight: 700; }
+.funk-palette { flex: 1; min-height: 0; position: relative; border-radius: 14px; touch-action: none; cursor: crosshair; background: linear-gradient(to bottom, rgba(128, 128, 128, 0), rgb(128, 128, 128)), linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.funk-palette i, .funk-regler i { position: absolute; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px var(--nacht), inset 0 0 0 2px var(--nacht); pointer-events: none; } .funk-palette i { width: 36px; height: 36px; margin: -18px; }
+.funk-regler { position: relative; height: 52px; border-radius: 26px; touch-action: none; cursor: ew-resize; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .3); } .funk-regler i { width: 52px; height: 52px; margin-left: -26px; }
+.funk-hell { display: grid; gap: 4px; } .funk-worte { display: flex; justify-content: space-between; font-weight: 600; font-size: 16px; }
+.funk > .funk-worte { justify-content: space-around; } .funk-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.funk-team { flex: 1; min-height: 0; max-height: 270px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--farbe); color: var(--nacht); } .funk-team.wir { box-shadow: 0 0 0 4px #fff; }
+.funk-team p { display: flex; align-items: baseline; gap: 12px; padding: 3px 12px; } .funk-team small { margin-left: auto; font-size: 15px; font-weight: 600; } .funk-team strong { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; } .funk-team b + strong { margin-left: auto; }
+.funk-paar { flex: 1; min-height: 0; display: flex; } .funk-paar i { flex: 1; } .funk-paar .leer { background: var(--nacht); color: #fff; font-style: normal; font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+
 /* Unterbrechen */
 .pauseknopf { position: fixed; z-index: 8; top: max(6px, env(safe-area-inset-top)); right: 8px; height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .18); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 17px; touch-action: none; }
 .pauseknopf i { width: 14px; height: 16px; border: solid currentColor; border-width: 0 5px; } .pauseknopf span { display: none; } .pauseknopf.offen { background: #fff; color: var(--nacht); height: 56px; } .pauseknopf.offen span { display: inline; }
